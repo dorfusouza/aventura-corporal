@@ -1,0 +1,159 @@
+import * as THREE from 'three';
+import { GAME } from '../config.js';
+import { biomeAt } from '../biomes/index.js';
+import { mulberry32 } from '../game/spawner.js';
+import { buildObstacle, buildProp, disposeObject } from './obstacles.js';
+
+const W = GAME.laneWidth;
+const TRACK = W * 3;
+const EYE = 1.6;
+const DUCK = -0.7;
+const JUMP_S = 0.6;
+const PROP_SPAN = 220;
+const PROP_COUNT = 70;
+const DASH_GAP = 6;
+const DASH_COUNT = 40;
+
+export function createWorld(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 300);
+  camera.rotation.x = -0.08;
+
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.position.set(5, 10, 3);
+  scene.add(hemi, sun);
+
+  const groundMat = new THREE.MeshStandardMaterial({ flatShading: true });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 400), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.z = -150;
+
+  const pathMat = new THREE.MeshStandardMaterial({ flatShading: true });
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(TRACK + 0.6, 400), pathMat);
+  path.rotation.x = -Math.PI / 2;
+  path.position.set(0, 0.01, -150);
+  scene.add(ground, path);
+
+  const dashMat = new THREE.MeshBasicMaterial();
+  const dashGeo = new THREE.PlaneGeometry(0.12, 2);
+  const dashes = [];
+  for (const x of [-W / 2, W / 2]) {
+    for (let i = 0; i < DASH_COUNT; i++) {
+      const d = new THREE.Mesh(dashGeo, dashMat);
+      d.rotation.x = -Math.PI / 2;
+      d.position.set(x, 0.02, 0);
+      d.userData.i = i;
+      dashes.push(d);
+      scene.add(d);
+    }
+  }
+
+  const props = new THREE.Group();
+  const obstacleGroup = new THREE.Group();
+  scene.add(props, obstacleGroup);
+  const meshes = new Map(); // id do obstáculo → Group
+
+  const cam = { x: 0, duck: 0, jumpT: Infinity };
+
+  function rebuildProps(biome) {
+    for (const p of [...props.children]) {
+      props.remove(p);
+      disposeObject(p);
+    }
+    const rng = mulberry32([...biome.id].reduce((s, ch) => s * 31 + ch.charCodeAt(0), 7));
+    const total = biome.props.reduce((s, p) => s + p.weight, 0);
+    for (let i = 0; i < PROP_COUNT; i++) {
+      let r = rng() * total;
+      const spec = biome.props.find((p) => (r -= p.weight) <= 0) ?? biome.props[0];
+      const obj = buildProp(spec.kind, spec.color, rng);
+      const side = i % 2 === 0 ? 1 : -1;
+      obj.position.x = side * (TRACK / 2 + 2.5 + rng() * 22);
+      obj.userData.baseZ = rng() * PROP_SPAN;
+      props.add(obj);
+    }
+  }
+
+  function setBiome(biome) {
+    scene.background = new THREE.Color(biome.sky);
+    scene.fog = new THREE.Fog(biome.fog.color, biome.fog.near, biome.fog.far);
+    groundMat.color.set(biome.ground);
+    pathMat.color.set(biome.path);
+    dashMat.color.set(biome.line);
+    hemi.color.set(biome.light.ambient);
+    sun.color.set(biome.light.sun);
+    rebuildProps(biome);
+  }
+
+  function clearObstacles() {
+    for (const m of meshes.values()) {
+      obstacleGroup.remove(m);
+      disposeObject(m);
+    }
+    meshes.clear();
+  }
+
+  function placeScenery(distance) {
+    const offset = distance % DASH_GAP;
+    for (const d of dashes) d.position.z = -d.userData.i * DASH_GAP + offset;
+    for (const p of props.children) {
+      p.position.z = ((p.userData.baseZ + distance) % PROP_SPAN) - (PROP_SPAN - 20);
+    }
+  }
+
+  return {
+    reset(biome) {
+      clearObstacles();
+      cam.x = 0;
+      cam.duck = 0;
+      cam.jumpT = Infinity;
+      setBiome(biome);
+      placeScenery(0);
+      camera.position.set(0, EYE, 0);
+    },
+    setBiome,
+    sync(game, input, dt) {
+      const live = new Set();
+      for (const o of game.obstacles) {
+        live.add(o.id);
+        let m = meshes.get(o.id);
+        if (!m) {
+          m = buildObstacle(o, biomeAt(Math.floor(o.at / GAME.biomeLength)));
+          meshes.set(o.id, m);
+          obstacleGroup.add(m);
+        }
+        m.position.z = -(o.at - game.distance);
+        m.visible = !(o.type === 'punch' && o.result === 'hit'); // quebrado pelo soco
+      }
+      for (const [id, m] of meshes) {
+        if (!live.has(id)) {
+          obstacleGroup.remove(m);
+          disposeObject(m);
+          meshes.delete(id);
+        }
+      }
+
+      placeScenery(game.distance);
+
+      if (input.jump) cam.jumpT = 0;
+      cam.jumpT += dt;
+      const jumpY = cam.jumpT < JUMP_S ? Math.sin((Math.PI * cam.jumpT) / JUMP_S) * 0.9 : 0;
+      cam.duck += ((input.ducking ? DUCK : 0) - cam.duck) * Math.min(1, dt * 12);
+      cam.x += (input.lane * W - cam.x) * Math.min(1, dt * 10);
+      const bob = Math.sin(game.distance * 2.2) * 0.05 * Math.min(game.speed / 6, 1);
+      camera.position.set(cam.x, EYE + jumpY + cam.duck + bob, 0);
+    },
+    render() {
+      renderer.render(scene, camera);
+    },
+    resize() {
+      const w = window.innerWidth, h = window.innerHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    },
+  };
+}

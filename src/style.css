@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
 #command .label { position: relative; font-size: 30px; font-weight: 900; text-align: center;
   background: #000a; padding: 10px 16px; border-radius: 14px; }
 
-#cam { position: fixed; right: 16px; bottom: 16px; width: 240px; height: 180px;
+#cam { position: fixed; z-index: 20; right: 16px; bottom: 16px; width: 240px; height: 180px;
   border: 3px solid #7cff6b; border-radius: 12px; overflow: hidden; background: #000; }
 #cam.lost { border-color: #ff5555; }
 #cam video, #cam canvas { position: absolute; inset: 0; width: 100%; height: 100%;
