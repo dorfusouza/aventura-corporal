@@ -168,6 +168,7 @@ function startTutorialPhase() {
   hud.setTutorialHelp(true);
   hud.banner('Aprender a jogar', 'Siga a voz!');
   music.play(biomeAt(0).music);
+  music.setTempo(1);
   voice.say(PHRASES.tutorial.intro);
   app.phase = 'tutorial';
   for (const ev of beginTutorial(app.tutorial)) handleTutorialEvent(ev);
@@ -197,7 +198,7 @@ function handleTutorialEvent(ev) {
       voice.say(`${randomPraise()} ${PHRASES.tutorial.center}`);
       break;
     case 'stationDone':
-      voice.say(PHRASES.tutorial.stationDone);
+      if (ev.station.id !== 'run') voice.say(PHRASES.tutorial.stationDone);
       app.tut.obstacles = app.tut.obstacles.filter((o) => o.result === 'hit');
       break;
     case 'done':
@@ -239,8 +240,9 @@ function tickTutorial(dt) {
   if (wasPending === 'hit' && st.pending === null) app.tut.obstacles = tutObstacle();
 
   const station = currentStation(st);
+  const trail = station?.id === 'run' ? Math.min(input.cadence / 2.5, 1) * TUT_RUN_SPEED : 0;
   if (station?.id === 'run') {
-    app.tut.distance += Math.min(input.cadence / 2.5, 1) * TUT_RUN_SPEED * dt;
+    app.tut.distance += trail * dt;
     hud.setCommand(null);
     hud.setProgress(`🏃 ${Math.floor(st.runTime)} / ${station.seconds} s`);
   } else if (station) {
@@ -249,7 +251,7 @@ function tickTutorial(dt) {
     hud.setProgress(`${st.count} / ${station.reps}`);
   }
   hud.setMeters(app.tut.distance);
-  world.sync({ obstacles: app.tut.obstacles, distance: app.tut.distance, speed: 0, biomeIndex: 0 }, input, dt);
+  world.sync({ obstacles: app.tut.obstacles, distance: app.tut.distance, speed: trail, biomeIndex: 0 }, input, dt);
 }
 
 function pause(reason) {
@@ -389,6 +391,7 @@ function tickResuming(now) {
     hud.setTutorialHelp(app.pausedFrom === 'tutorial');
     if (app.pausedFrom === 'tutorial') {
       music.play(biomeAt(0).music);
+      music.setTempo(1);
       app.phase = 'tutorial';
     } else {
       music.play(biomeAt(app.game.biomeIndex).music);
@@ -420,8 +423,8 @@ document.querySelectorAll('[data-start]').forEach((btn) =>
 );
 $('btn-again').addEventListener('click', () => start(app.difficulty, app.mode));
 $('btn-menu').addEventListener('click', showMenu);
-$('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera'));
-$('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard'));
+$('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera', app.after));
+$('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard', app.after));
 document.querySelectorAll('[data-tutorial]').forEach((btn) =>
   btn.addEventListener('click', () => start('easy', $('kb-mode').checked ? 'keyboard' : 'camera', 'tutorial')),
 );
@@ -445,6 +448,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Enter' && app.phase === 'tutorial') {
+    e.preventDefault();
+    document.activeElement?.blur?.();
     for (const ev of skipStation(app.tutorial)) handleTutorialEvent(ev);
     return;
   }
