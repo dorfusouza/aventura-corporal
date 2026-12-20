@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { PHRASES, phraseFor, pickVoice, createVoice, randomPraise } from '../src/audio/voice.js';
 
 beforeAll(() => {
@@ -62,9 +62,12 @@ describe('randomPraise', () => {
 });
 
 describe('createVoice', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
   it('fala com energia: rate 1.35, pitch 1.35, volume 1', () => {
     const s = fakeSynth();
     createVoice(s).say('Pula!');
+    vi.runAllTimers();
     expect(s.spoken[0].rate).toBe(1.35);
     expect(s.spoken[0].pitch).toBe(1.35);
     expect(s.spoken[0].volume).toBe(1);
@@ -75,6 +78,8 @@ describe('createVoice', () => {
     const v = createVoice(s);
     v.say(PHRASES.jump);
     expect(s.cancelled).toBe(1);
+    expect(s.spoken).toHaveLength(0);
+    vi.runAllTimers();
     expect(s.spoken).toHaveLength(1);
     expect(s.spoken[0].text).toBe('Pula!');
     expect(s.spoken[0].lang).toBe('pt-BR');
@@ -85,6 +90,7 @@ describe('createVoice', () => {
     const v = createVoice(s);
     expect(v.toggle()).toBe(false);
     v.say('Pula!');
+    vi.runAllTimers();
     expect(s.spoken).toHaveLength(0);
     expect(v.toggle()).toBe(true);
   });

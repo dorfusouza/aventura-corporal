@@ -158,3 +158,10 @@ describe('corrida', () => {
     expect(d.update(N, 5000).cadence).toBe(0);
   });
 });
+
+describe('carência após calibrar', () => {
+  it('um quadro sem pontos logo após calibrar ainda conta como visível', () => {
+    const d = calibrated(createGestureDetector);
+    expect(d.update(null, 100).bodyVisible).toBe(true);
+  });
+});

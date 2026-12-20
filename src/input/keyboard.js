@@ -38,6 +38,13 @@ export function createKeyboardInput(target = globalThis.window, now = () => perf
       st.punch = false;
       return out;
     },
+    reset() {
+      st.lane = 0;
+      st.ducking = false;
+      st.jump = false;
+      st.punch = false;
+      st.presses = [];
+    },
     dispose() {
       target.removeEventListener('keydown', onDown);
       target.removeEventListener('keyup', onUp);

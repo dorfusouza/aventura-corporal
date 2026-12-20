@@ -180,6 +180,7 @@ export function createGestureDetector(overrides = {}) {
       };
       calib = [];
       smooth = null;
+      visible = true;
       return true;
     },
     update(raw, tMs) {

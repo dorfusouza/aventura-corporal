@@ -54,7 +54,7 @@ export function createVoice(synth = globalThis.speechSynthesis) {
       u.rate = 1.35;
       u.pitch = 1.35;
       u.volume = 1;
-      synth.speak(u);
+      setTimeout(() => synth.speak(u), 0); // cancel() síncrono + speak adiado evita fala engolida
     },
     toggle() {
       enabled = !enabled;

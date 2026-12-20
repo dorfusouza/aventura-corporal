@@ -126,7 +126,7 @@ export function createWorld(canvas) {
           obstacleGroup.add(m);
         }
         m.position.z = -(o.at - game.distance);
-        m.visible = !(o.type === 'punch' && o.result === 'hit'); // quebrado pelo soco
+        m.visible = !((o.type === 'punch' && o.result === 'hit') || o.result === 'miss' || o.result === 'shielded'); // quebrado ou já passou
       }
       for (const [id, m] of meshes) {
         if (!live.has(id)) {

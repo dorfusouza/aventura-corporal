@@ -18,4 +18,9 @@ describe('records', () => {
     expect(loadRecord('easy', s)).toBe(120);
     expect(loadRecord('hard', s)).toBe(0);
   });
+  it('não quebra quando o armazenamento lança erro', () => {
+    const bad = { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('cheio'); } };
+    expect(loadRecord('easy', bad)).toBe(0);
+    expect(saveRecord('easy', 50, bad)).toBe(false);
+  });
 });

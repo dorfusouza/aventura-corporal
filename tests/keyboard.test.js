@@ -53,4 +53,15 @@ describe('teclado', () => {
     const kb = createKeyboardInput(new EventTarget(), () => 0);
     expect(kb.read().bodyVisible).toBe(true);
   });
+  it('reset limpa faixa, agachar, pulo, soco e passos', () => {
+    const t = new EventTarget();
+    const kb = createKeyboardInput(t, () => 0);
+    key(t, 'keydown', 'ArrowLeft');
+    key(t, 'keydown', 'ArrowDown');
+    key(t, 'keydown', 'Space');
+    key(t, 'keydown', 'KeyF');
+    key(t, 'keydown', 'KeyW');
+    kb.reset();
+    expect(kb.read()).toEqual({ lane: 0, ducking: false, jump: false, punch: false, cadence: 0, bodyVisible: true });
+  });
 });

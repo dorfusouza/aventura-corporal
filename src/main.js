@@ -62,6 +62,7 @@ async function ensureCamera() {
   } catch (err) {
     console.error(err);
     app.phase = 'error';
+    hud.showCam(false);
     hud.setError(cameraErrorMessage(err));
     hud.show('error');
     return false;
@@ -93,7 +94,7 @@ function startGame() {
   app.game = createGame({ difficulty: app.difficulty });
   app.poseInput = NEUTRAL_INPUT;
   app.pendingJump = app.pendingPunch = false;
-  keyboard.read(); // descarta teclas apertadas no menu
+  keyboard.reset();
   world.reset(biomeAt(0));
   hud.setLives(app.game.lives);
   hud.setMeters(0);
@@ -136,7 +137,12 @@ function endGame() {
 function samplePose(now) {
   if (app.mode !== 'camera' || !app.cameraReady || now - app.lastPoseAt < POSE_INTERVAL_MS) return;
   app.lastPoseAt = now;
-  app.landmarks = app.tracker.detect(video, now);
+  try {
+    app.landmarks = app.tracker.detect(video, now);
+  } catch (err) {
+    console.error(err);
+    app.landmarks = null;
+  }
   if (app.detector?.calibrated) {
     app.poseInput = app.detector.update(app.landmarks, now);
     app.pendingJump ||= app.poseInput.jump;
@@ -234,15 +240,19 @@ function tickResuming(now) {
 
 let last = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  samplePose(now);
-  if (app.phase === 'calibrating') tickCalibration(now);
-  else if (app.phase === 'playing') tickGame(dt);
-  else if (app.phase === 'paused') tickPaused(now);
-  else if (app.phase === 'resuming') tickResuming(now);
-  world.render();
-  requestAnimationFrame(frame);
+  try {
+    samplePose(now);
+    if (app.phase === 'calibrating') tickCalibration(now);
+    else if (app.phase === 'playing') tickGame(dt);
+    else if (app.phase === 'paused') tickPaused(now);
+    else if (app.phase === 'resuming') tickResuming(now);
+    world.render();
+  } catch (err) {
+    console.error(err);
+  }
 }
 
 document.querySelectorAll('[data-start]').forEach((btn) =>
@@ -254,12 +264,13 @@ $('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera'));
 $('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard'));
 
 window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
   if (e.code === 'KeyV') {
-    voice.toggle();
+    hud.banner(voice.toggle() ? 'Voz ligada' : 'Voz desligada');
     return;
   }
   if (e.code === 'KeyM') {
-    music.toggleMute();
+    hud.banner(music.toggleMute() ? 'Música desligada' : 'Música ligada');
     return;
   }
   if (e.code !== 'KeyP') return;
