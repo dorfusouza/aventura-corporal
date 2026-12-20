@@ -4,7 +4,7 @@ const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
 
 export async function createTracker() {
-  const fileset = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+  const fileset = await FilesetResolver.forVisionTasks('mediapipe/wasm');
   const make = (delegate) =>
     PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: MODEL_URL, delegate },

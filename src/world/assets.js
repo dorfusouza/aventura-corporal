@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MODELS } from './manifest.js';
 
-export async function loadModels(loadFn, base = '/models/kenney/') {
+export async function loadModels(loadFn, base = 'models/kenney/') {
   const out = new Map();
   await Promise.all(
     Object.entries(MODELS).map(async ([name, file]) => {
