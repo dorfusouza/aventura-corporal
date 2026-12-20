@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const HANDS = { punchS: 0.25, punchPeak: 0.08 };
 
 const BASE = { x: 0.27, y: -0.3, z: -0.62 };
-const PUNCH_TO = { x: 0.04, y: -0.16, z: -0.95 };
+const PUNCH_TO = { x: 0.06, y: -0.2, z: -0.85 };
 const SWING_Z = 0.1;
 const SWING_Y = 0.03;
 
@@ -28,7 +28,7 @@ export function handPose(side, s) {
     x += (side * PUNCH_TO.x - x) * p;
     y += (PUNCH_TO.y - y) * p;
     z += (PUNCH_TO.z - z) * p;
-    rx += (0 - rx) * p;
+    rx += (0.3 - rx) * p;
     ry += (0 - ry) * p;
   }
   return { x, y, z, rx, ry, rz };
