@@ -2650,6 +2650,387 @@ git commit -m "feat: mundo 3D, câmera com MediaPipe e loop do jogo"
 
 ---
 
+### Task 11: Música gerada por código, com tema por bioma
+
+> Executar **depois da Task 9 e antes da Task 10** (a Task 10 é manual e calibra o jogo já completo).
+
+**Files:**
+- Create: `src/audio/music.js`
+- Modify: `src/audio/sfx.js` (expor o AudioContext), `src/biomes/floresta.js`, `src/biomes/canion.js`, `src/biomes/caverna.js`, `src/biomes/templo.js` (campo `music`), `src/main.js` (integração), `index.html` (ajuda do teclado)
+- Test: `tests/music.test.js`
+
+**Interfaces:**
+- Consumes: `createSfx()` (Task 8), `BIOMES`/`biomeAt` (Task 7), `levelParams` (Task 3), fases e `handleEvent` de `main.js` (Task 9).
+- Produces:
+  - `Theme = { bpm, root (MIDI), scale: number[] (semitons), progression: number[] (graus por compasso), bassWave, leadWave, kick: string(16), hat: string(16), bass: string(16), melody: string(32) }`. Nos padrões, `x` = toca e `.` = pausa; na melodia, dígito = grau da escala somado ao grau do acorde do compasso.
+  - Cada `Biome` ganha `music: Theme`.
+  - `midiToFreq(midi) → Hz`, `scaleNote(theme, degree, octave?) → midi`, `barNotes(theme, bar) → Note[]`, com `Note = { step: 0..15, voice: 'kick'|'hat'|'bass'|'lead', midi?, len? }`
+  - `createMusic(getContext: () => AudioContext|null) → { play(theme), stop(), setTempo(mult), toggleMute() → boolean }`
+  - `createSfx()` passa a devolver também `context() → AudioContext|null`.
+
+- [ ] **Step 1: Escrever os testes**
+
+`tests/music.test.js`:
+```js
+import { describe, it, expect } from 'vitest';
+import { midiToFreq, scaleNote, barNotes, createMusic } from '../src/audio/music.js';
+import { BIOMES } from '../src/biomes/index.js';
+
+const theme = {
+  bpm: 120, root: 60, scale: [0, 2, 4, 7, 9], progression: [0, 3],
+  bassWave: 'sine', leadWave: 'triangle',
+  kick: 'x...x...x...x...', hat: '..x...x...x...x.', bass: 'x.......x.......',
+  melody: '0...2...........4...............',
+};
+
+describe('midiToFreq', () => {
+  it('lá 440 e oitavas', () => {
+    expect(midiToFreq(69)).toBeCloseTo(440);
+    expect(midiToFreq(81)).toBeCloseTo(880);
+  });
+});
+
+describe('scaleNote', () => {
+  it('sobe pela escala e passa de oitava', () => {
+    expect(scaleNote(theme, 0)).toBe(60);
+    expect(scaleNote(theme, 2)).toBe(64);
+    expect(scaleNote(theme, 5)).toBe(72);
+    expect(scaleNote(theme, 0, -1)).toBe(48);
+  });
+});
+
+describe('barNotes', () => {
+  it('gera bateria, baixo e melodia nos passos marcados', () => {
+    const n = barNotes(theme, 0);
+    expect(n.filter((x) => x.voice === 'kick').map((x) => x.step)).toEqual([0, 4, 8, 12]);
+    expect(n.filter((x) => x.voice === 'hat').map((x) => x.step)).toEqual([2, 6, 10, 14]);
+    expect(n.filter((x) => x.voice === 'bass')).toEqual([
+      { step: 0, voice: 'bass', midi: 48, len: 2 },
+      { step: 8, voice: 'bass', midi: 48, len: 2 },
+    ]);
+    expect(n.filter((x) => x.voice === 'lead')).toEqual([
+      { step: 0, voice: 'lead', midi: 72, len: 1 },
+      { step: 4, voice: 'lead', midi: 76, len: 1 },
+    ]);
+  });
+  it('o segundo compasso usa a segunda metade da melodia e o próximo grau da progressão', () => {
+    const n = barNotes(theme, 1);
+    expect(n.filter((x) => x.voice === 'bass')[0].midi).toBe(scaleNote(theme, 3, -1));
+    expect(n.filter((x) => x.voice === 'lead')).toEqual([{ step: 0, voice: 'lead', midi: scaleNote(theme, 7, 1), len: 1 }]);
+  });
+});
+
+describe('temas dos biomas', () => {
+  it.each(BIOMES.map((b) => [b.id, b.music]))('%s tem um tema válido', (_, m) => {
+    expect(m.bpm).toBeGreaterThan(60);
+    expect(m.scale[0]).toBe(0);
+    expect(m.progression.length).toBeGreaterThan(0);
+    for (const k of ['kick', 'hat', 'bass']) expect(m[k]).toMatch(/^[x.]{16}$/);
+    expect(m.melody).toMatch(/^[0-7.]{32}$/);
+    expect(['sine', 'square', 'triangle', 'sawtooth']).toContain(m.bassWave);
+    expect(['sine', 'square', 'triangle', 'sawtooth']).toContain(m.leadWave);
+  });
+  it('cada bioma tem um tema diferente', () => {
+    expect(new Set(BIOMES.map((b) => b.music.bpm)).size).toBe(BIOMES.length);
+  });
+});
+
+describe('createMusic sem áudio liberado', () => {
+  it('não quebra quando ainda não há AudioContext', () => {
+    const m = createMusic(() => null);
+    expect(() => { m.play(theme); m.setTempo(1.2); m.stop(); }).not.toThrow();
+    expect(m.toggleMute()).toBe(true);
+    expect(m.toggleMute()).toBe(false);
+  });
+});
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npm test -- tests/music.test.js`
+Expected: FAIL — módulo `src/audio/music.js` não existe.
+
+- [ ] **Step 3: Implementar `src/audio/music.js`**
+
+```js
+const VOLUME = 0.12;
+const LOOKAHEAD_S = 0.12;
+const TICK_MS = 25;
+
+export function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+export function scaleNote(theme, degree, octave = 0) {
+  const n = theme.scale.length;
+  const o = Math.floor(degree / n);
+  const i = ((degree % n) + n) % n;
+  return theme.root + theme.scale[i] + 12 * (o + octave);
+}
+
+export function barNotes(theme, bar) {
+  const chord = theme.progression[bar % theme.progression.length];
+  const half = (bar % 2) * 16;
+  const notes = [];
+  for (let s = 0; s < 16; s++) {
+    if (theme.kick[s] === 'x') notes.push({ step: s, voice: 'kick' });
+    if (theme.hat[s] === 'x') notes.push({ step: s, voice: 'hat' });
+    if (theme.bass[s] === 'x') notes.push({ step: s, voice: 'bass', midi: scaleNote(theme, chord, -1), len: 2 });
+    const m = theme.melody[half + s];
+    if (m !== '.') notes.push({ step: s, voice: 'lead', midi: scaleNote(theme, chord + Number(m), 1), len: 1 });
+  }
+  return notes;
+}
+
+function makeNoise(ctx) {
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buffer;
+}
+
+export function createMusic(getContext) {
+  let theme = null;
+  let timer = null;
+  let step = 0;
+  let bar = 0;
+  let nextTime = 0;
+  let current = [];
+  let tempo = 1;
+  let muted = false;
+  let master = null;
+  let noise = null;
+
+  const stepDur = () => 60 / (theme.bpm * tempo) / 4;
+
+  function ensure() {
+    const ctx = getContext();
+    if (!ctx) return null;
+    if (!master) {
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : VOLUME;
+      master.connect(ctx.destination);
+      noise = makeNoise(ctx);
+    }
+    return ctx;
+  }
+
+  function envelope(ctx, t, peak, dur) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(peak, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.connect(master);
+    return g;
+  }
+
+  function playNote(ctx, note, t) {
+    const sd = stepDur();
+    if (note.voice === 'kick') {
+      const osc = ctx.createOscillator();
+      osc.frequency.setValueAtTime(150, t);
+      osc.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+      osc.connect(envelope(ctx, t, 0.9, 0.15));
+      osc.start(t);
+      osc.stop(t + 0.16);
+    } else if (note.voice === 'hat') {
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 7000;
+      src.connect(hp).connect(envelope(ctx, t, 0.25, 0.04));
+      src.start(t);
+      src.stop(t + 0.05);
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = note.voice === 'bass' ? theme.bassWave : theme.leadWave;
+      osc.frequency.setValueAtTime(midiToFreq(note.midi), t);
+      const dur = note.len * sd * 0.95;
+      osc.connect(envelope(ctx, t, note.voice === 'bass' ? 0.45 : 0.18, dur));
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+  }
+
+  function schedule() {
+    const ctx = getContext();
+    if (!ctx || !theme) return;
+    while (nextTime < ctx.currentTime + LOOKAHEAD_S) {
+      if (step === 0) current = barNotes(theme, bar);
+      for (const n of current) if (n.step === step) playNote(ctx, n, nextTime);
+      nextTime += stepDur();
+      step = (step + 1) % 16;
+      if (step === 0) bar += 1;
+    }
+  }
+
+  return {
+    play(newTheme) {
+      const ctx = ensure();
+      if (!ctx) return;
+      theme = newTheme;
+      step = 0;
+      bar = 0;
+      nextTime = ctx.currentTime + 0.05;
+      clearInterval(timer);
+      timer = setInterval(schedule, TICK_MS);
+    },
+    stop() {
+      clearInterval(timer);
+      timer = null;
+    },
+    setTempo(mult) {
+      tempo = Math.min(1.3, Math.max(0.8, mult));
+    },
+    toggleMute() {
+      muted = !muted;
+      if (master) master.gain.value = muted ? 0 : VOLUME;
+      return muted;
+    },
+  };
+}
+```
+
+- [ ] **Step 4: Acrescentar o tema `music` a cada bioma**
+
+Em cada arquivo de bioma, acrescente a chave `music` ao objeto exportado (logo depois de `obstacles`):
+
+`src/biomes/floresta.js`:
+```js
+  music: {
+    bpm: 110, root: 60, scale: [0, 2, 4, 7, 9], progression: [0, 3, 4, 2],
+    bassWave: 'sine', leadWave: 'triangle',
+    kick: 'x...x...x...x...', hat: '..x...x...x...x.', bass: 'x.....x.x.......',
+    melody: '0.2.4.2.3...2...0.2.4.5.4.2.1...',
+  },
+```
+
+`src/biomes/canion.js`:
+```js
+  music: {
+    bpm: 120, root: 57, scale: [0, 3, 5, 7, 10], progression: [0, 0, 3, 2],
+    bassWave: 'triangle', leadWave: 'square',
+    kick: 'x..x..x.x..x..x.', hat: 'x.x.x.x.x.x.x.x.', bass: 'x..x..x.x..x....',
+    melody: '4...3.2.0.......2.3.4...2.......',
+  },
+```
+
+`src/biomes/caverna.js`:
+```js
+  music: {
+    bpm: 92, root: 50, scale: [0, 2, 3, 5, 7, 8, 10], progression: [0, 5, 3, 4],
+    bassWave: 'sine', leadWave: 'sine',
+    kick: 'x.......x.......', hat: '....x.......x...', bass: 'x.......x...x...',
+    melody: '0...4...3.......2...5...4.......',
+  },
+```
+
+`src/biomes/templo.js`:
+```js
+  music: {
+    bpm: 104, root: 52, scale: [0, 1, 4, 5, 7, 8, 10], progression: [0, 1, 0, 6],
+    bassWave: 'triangle', leadWave: 'sawtooth',
+    kick: 'x...x.x.x...x...', hat: '..x...x...x...xx', bass: 'x...x...x...x.x.',
+    melody: '4.5.4.2.1...0...2.4.5.6.5.4.2...',
+  },
+```
+
+- [ ] **Step 5: Rodar e ver passar**
+
+Run: `npm test -- tests/music.test.js`
+Expected: PASS (10 testes).
+
+- [ ] **Step 6: Expor o AudioContext em `src/audio/sfx.js`**
+
+No objeto devolvido por `createSfx`, acrescente o método:
+```js
+    context() {
+      return ctx;
+    },
+```
+
+- [ ] **Step 7: Integrar em `src/main.js`**
+
+1. Import, junto aos outros:
+```js
+import { createMusic } from './audio/music.js';
+```
+2. Logo depois de `const sfx = createSfx();`:
+```js
+const music = createMusic(() => sfx.context());
+```
+3. Em `startGame()`, logo antes de `app.phase = 'playing';`:
+```js
+  music.play(biomeAt(0).music);
+```
+4. Em `pause(reason)`, como primeira linha:
+```js
+  music.stop();
+```
+5. Em `endGame()`, como primeira linha:
+```js
+  music.stop();
+```
+6. Em `showMenu()`, como primeira linha:
+```js
+  music.stop();
+```
+7. Em `handleEvent`, no `case 'biomeChanged'`, logo depois de `world.setBiome(b);`:
+```js
+      music.play(b.music);
+```
+8. Em `tickResuming(now)`, dentro do `if (now >= app.resumeAt) { ... }`, logo antes de `app.phase = 'playing';`:
+```js
+    music.play(biomeAt(app.game.biomeIndex).music);
+```
+9. Em `tickGame(dt)`, logo depois de `world.sync(g, input, dt);`:
+```js
+  const effort = g.difficulty === 'hard' ? 0.85 + 0.15 * Math.min(1, g.speed / p.speed) : 1;
+  music.setTempo((1 + 0.05 * g.biomeIndex) * effort);
+```
+10. No listener de `keydown` da janela, trocar a primeira linha `if (e.code !== 'KeyP') return;` por:
+```js
+  if (e.code === 'KeyM') {
+    music.toggleMute();
+    return;
+  }
+  if (e.code !== 'KeyP') return;
+```
+
+- [ ] **Step 8: Atualizar a ajuda do teclado em `index.html`**
+
+Trocar
+```html
+      <p class="help">Teclado: ⬅ ➡ faixa · Espaço pula · ⬇ agacha · F soco · W corre (Hard) · P pausa</p>
+```
+por
+```html
+      <p class="help">Teclado: ⬅ ➡ faixa · Espaço pula · ⬇ agacha · F soco · W corre (Hard) · P pausa · M música</p>
+```
+
+- [ ] **Step 9: Rodar todos os testes e o build**
+
+Run:
+```powershell
+npm test
+npm run build
+```
+Expected: todos os testes passam; o build conclui sem erros.
+
+- [ ] **Step 10: Conferir no navegador**
+
+Run: `npm run dev`, abra `http://localhost:5173`, marque "Jogar pelo teclado" e clique em **Easy**.
+Expected: a música da floresta toca ao começar; P pausa a música e a retomada a reinicia; M liga e desliga; em 500 m a música troca para o tema do cânion; no fim de jogo e no menu ela para.
+
+- [ ] **Step 11: Commit**
+
+```powershell
+git add src/audio src/biomes src/main.js index.html tests/music.test.js
+git commit -m "feat: música gerada por código com tema por bioma"
+```
+
+---
+
 ### Task 10: Calibração com a webcam real
 
 **Files:**
