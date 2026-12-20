@@ -2,6 +2,7 @@ import './style.css';
 import { CALIBRATION_MS, POSE_INTERVAL_MS } from './config.js';
 import { createHud } from './ui/hud.js';
 import { createSfx } from './audio/sfx.js';
+import { createMusic } from './audio/music.js';
 import { createWorld } from './world/scene.js';
 import { biomeAt } from './biomes/index.js';
 import { createKeyboardInput } from './input/keyboard.js';
@@ -14,6 +15,7 @@ import { createTracker } from './pose/tracker.js';
 const $ = (id) => document.getElementById(id);
 const hud = createHud();
 const sfx = createSfx();
+const music = createMusic(() => sfx.context());
 const world = createWorld($('world'));
 const keyboard = createKeyboardInput(window);
 const video = $('video');
@@ -39,6 +41,7 @@ const app = {
 };
 
 function showMenu() {
+  music.stop();
   app.phase = 'menu';
   hud.showCam(false);
   hud.setRecords({ easy: loadRecord('easy'), hard: loadRecord('hard') });
@@ -95,10 +98,12 @@ function startGame() {
   hud.setCommand(null);
   hud.show(null);
   hud.banner(biomeAt(0).name, 'A expedição começou!');
+  music.play(biomeAt(0).music);
   app.phase = 'playing';
 }
 
 function pause(reason) {
+  music.stop();
   app.phase = 'paused';
   app.pauseReason = reason;
   if (reason === 'body') {
@@ -116,6 +121,7 @@ function resume(now) {
 }
 
 function endGame() {
+  music.stop();
   const meters = Math.floor(app.game.distance);
   const isNew = saveRecord(app.difficulty, meters);
   hud.setOver({ meters, record: loadRecord(app.difficulty), isNew });
@@ -153,6 +159,7 @@ function handleEvent(ev) {
     case 'biomeChanged': {
       const b = biomeAt(ev.biomeIndex);
       world.setBiome(b);
+      music.play(b.music);
       hud.banner(b.name);
       sfx.play('biome');
       break;
@@ -195,6 +202,8 @@ function tickGame(dt) {
   hud.setLives(g.lives);
   hud.setMeters(g.distance);
   world.sync(g, input, dt);
+  const effort = g.difficulty === 'hard' ? 0.85 + 0.15 * Math.min(1, g.speed / p.speed) : 1;
+  music.setTempo((1 + 0.05 * g.biomeIndex) * effort);
 }
 
 function tickPaused(now) {
@@ -211,6 +220,7 @@ function tickResuming(now) {
     app.pendingJump = app.pendingPunch = false;
     keyboard.read();
     hud.show(null);
+    music.play(biomeAt(app.game.biomeIndex).music);
     app.phase = 'playing';
   }
 }
@@ -237,6 +247,10 @@ $('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera'));
 $('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard'));
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') {
+    music.toggleMute();
+    return;
+  }
   if (e.code !== 'KeyP') return;
   if (app.phase === 'playing') pause('manual');
   else if (app.phase === 'paused' && app.pauseReason === 'manual') resume(performance.now());

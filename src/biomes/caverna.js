@@ -17,4 +17,10 @@ export default {
     lane: { shape: 'pillar', color: '#6b5a88' },
     punch: { shape: 'crystal', color: '#ff6ad5' },
   },
+  music: {
+    bpm: 92, root: 50, scale: [0, 2, 3, 5, 7, 8, 10], progression: [0, 5, 3, 4],
+    bassWave: 'sine', leadWave: 'sine',
+    kick: 'x.......x.......', hat: '....x.......x...', bass: 'x.......x...x...',
+    melody: '0...4...3.......2...5...4.......',
+  },
 };

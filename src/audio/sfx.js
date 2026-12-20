@@ -30,5 +30,8 @@ export function createSfx() {
     play(name) {
       if (ctx) RECIPES[name]?.();
     },
+    context() {
+      return ctx;
+    },
   };
 }

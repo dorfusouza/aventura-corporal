@@ -17,4 +17,10 @@ export default {
     lane: { shape: 'boulder', color: '#8a8a80' },
     punch: { shape: 'crate', color: '#c58a3e' },
   },
+  music: {
+    bpm: 110, root: 60, scale: [0, 2, 4, 7, 9], progression: [0, 3, 4, 2],
+    bassWave: 'sine', leadWave: 'triangle',
+    kick: 'x...x...x...x...', hat: '..x...x...x...x.', bass: 'x.....x.x.......',
+    melody: '0.2.4.2.3...2...0.2.4.5.4.2.1...',
+  },
 };
