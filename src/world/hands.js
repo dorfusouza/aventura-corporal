@@ -76,17 +76,28 @@ export function createHands() {
     hand.rotation.set(p.rx, p.ry, p.rz);
   }
 
+  const REST = { distance: 0, speed: 0, jumpY: 0, duck: 0, tilt: 0 };
+
+  function update(dt, s) {
+    punchT += dt;
+    idleT += dt;
+    apply(right, 1, s);
+    apply(left, -1, s);
+  }
+
+  update(0, REST);
+
   return {
     object,
     punch() {
       punchSide = -punchSide;
       punchT = 0;
     },
-    update(dt, s) {
-      punchT += dt;
-      idleT += dt;
-      apply(right, 1, s);
-      apply(left, -1, s);
+    update,
+    reset() {
+      punchT = Infinity;
+      apply(right, 1, REST);
+      apply(left, -1, REST);
     },
   };
 }

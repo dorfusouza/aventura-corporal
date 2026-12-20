@@ -40,7 +40,7 @@ export function milestoneCrossed(prev, cur, every = 100) {
   return b > a && b > 0 ? b * every : null;
 }
 
-const MALE = /antonio|donato|fabio|daniel|humberto|julio|nicolau|valerio|ricardo/i;
+const MALE = /\b(antonio|donato|fabio|daniel|felipe|humberto|julio|nicolau|valerio|ricardo)\b/i;
 
 export function isMaleVoice(v) {
   return !!v && MALE.test(v.name ?? '');

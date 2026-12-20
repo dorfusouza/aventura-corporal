@@ -245,6 +245,7 @@ export function createWorld(canvas) {
       cam.duck = 0;
       cam.jumpT = Infinity;
       shakeT = 0;
+      hands.reset();
       impact.update(10);
       setBiome(biome);
       placeScenery(0);
@@ -276,9 +277,8 @@ export function createWorld(canvas) {
         if (o.type === 'punch' && o.result === 'hit') {
           if (!bursts.has(o.id) && !burstDone.has(o.id)) {
             bursts.set(o.id, createBurst(m));
-            impact.spawn(m.position.x, 1.0, m.position.z + 0.6);
-            shakeT = 0.15;
-            shakeMax = 0.15;
+            impact.spawn(cam.x, 1.0, Math.min(m.position.z + 0.6, -1.5));
+            if (shakeT < 0.15) { shakeT = 0.15; shakeMax = 0.15; }
           }
         } else {
           m.visible = !(o.result === 'miss' || o.result === 'shielded');

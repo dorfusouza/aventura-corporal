@@ -77,4 +77,19 @@ describe('createHands', () => {
     h.update(HANDS.punchPeak, s);
     expect(left.position.z).toBeLessThan(rest - 0.2);
   });
+  it('já nasce na pose de repouso, sem update', () => {
+    const h = createHands();
+    expect(h.object.getObjectByName('hand-right').position.z).toBeLessThan(-0.4);
+  });
+  it('reset volta as luvas ao repouso após um soco', () => {
+    const h = createHands();
+    const right = h.object.getObjectByName('hand-right');
+    const s = { distance: 0, speed: 0, jumpY: 0, duck: 0, tilt: 0 };
+    const rest = right.position.z;
+    h.punch();
+    h.update(HANDS.punchPeak, s);
+    expect(right.position.z).toBeLessThan(rest - 0.2);
+    h.reset();
+    expect(right.position.z).toBeCloseTo(rest, 2);
+  });
 });

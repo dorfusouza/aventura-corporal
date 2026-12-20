@@ -128,6 +128,10 @@ describe('voz masculina', () => {
     expect(isMaleVoice({ name: 'Google português do Brasil' })).toBe(false);
     expect(isMaleVoice(null)).toBe(false);
   });
+  it('usa limites de palavra no nome', () => {
+    expect(isMaleVoice({ name: 'Daniela' })).toBe(false);
+    expect(isMaleVoice({ name: 'Felipe' })).toBe(true);
+  });
   it('prefere masculina neural, depois masculina comum, sobre feminina neural', () => {
     const maria = { lang: 'pt-BR', name: 'Microsoft Maria - Portuguese (Brazil)' };
     const francisca = { lang: 'pt-BR', name: 'Microsoft Francisca Online (Natural)' };

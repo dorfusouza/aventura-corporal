@@ -62,6 +62,7 @@ const app = {
   resumeAt: 0,
   pauseReason: null,
   pausedFrom: null,
+  lastMeters: 0,
 };
 
 function showMenu() {
