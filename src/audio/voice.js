@@ -1,0 +1,53 @@
+export const PHRASES = {
+  jump: 'Pula!',
+  duck: 'Agacha!',
+  punch: 'Soco!',
+  left: 'Esquerda!',
+  right: 'Direita!',
+  stay: 'Fica!',
+};
+
+export function phraseFor(o) {
+  if (o.type === 'lane') {
+    if (o.hint < 0) return PHRASES.left;
+    if (o.hint > 0) return PHRASES.right;
+    return PHRASES.stay;
+  }
+  return PHRASES[o.type];
+}
+
+export function pickVoice(voices) {
+  return (
+    voices.find((v) => v.lang === 'pt-BR') ??
+    voices.find((v) => v.lang?.toLowerCase().startsWith('pt')) ??
+    null
+  );
+}
+
+export function createVoice(synth = globalThis.speechSynthesis) {
+  let enabled = true;
+  let voice = null;
+  const load = () => {
+    voice = pickVoice(synth?.getVoices?.() ?? []);
+  };
+  load();
+  synth?.addEventListener?.('voiceschanged', load);
+
+  return {
+    say(text) {
+      if (!synth || !enabled || !text) return;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR';
+      if (voice) u.voice = voice;
+      u.rate = 1.2;
+      u.pitch = 1.1;
+      synth.speak(u);
+    },
+    toggle() {
+      enabled = !enabled;
+      if (!enabled) synth?.cancel();
+      return enabled;
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { CALIBRATION_MS, POSE_INTERVAL_MS } from './config.js';
 import { createHud } from './ui/hud.js';
 import { createSfx } from './audio/sfx.js';
 import { createMusic } from './audio/music.js';
+import { createVoice, phraseFor } from './audio/voice.js';
 import { createWorld } from './world/scene.js';
 import { biomeAt } from './biomes/index.js';
 import { createKeyboardInput } from './input/keyboard.js';
@@ -16,6 +17,7 @@ const $ = (id) => document.getElementById(id);
 const hud = createHud();
 const sfx = createSfx();
 const music = createMusic(() => sfx.context());
+const voice = createVoice();
 const world = createWorld($('world'));
 const keyboard = createKeyboardInput(window);
 const video = $('video');
@@ -153,7 +155,7 @@ function readInput() {
 
 function handleEvent(ev) {
   switch (ev.type) {
-    case 'warn': sfx.play('warn'); break;
+    case 'warn': sfx.play('warn'); voice.say(phraseFor(ev.obstacle)); break;
     case 'hit': sfx.play('hit'); break;
     case 'miss': sfx.play('miss'); hud.flash(); break;
     case 'biomeChanged': {
@@ -247,6 +249,10 @@ $('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera'));
 $('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard'));
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyV') {
+    voice.toggle();
+    return;
+  }
   if (e.code === 'KeyM') {
     music.toggleMute();
     return;
