@@ -2,7 +2,7 @@ import { COMMAND_COLORS } from '../config.js';
 
 const $ = (id) => document.getElementById(id);
 
-const SCREENS = ['menu', 'loading', 'calib', 'pause', 'over', 'error'];
+const SCREENS = ['menu', 'loading', 'calib', 'pause', 'over', 'error', 'tutorial-done'];
 const COMMANDS = { jump: '⬆ PULE', duck: '⬇ AGACHE', punch: '👊 SOCO' };
 const LANE_HINT = { '-1': '⬅ ESQUERDA', 0: '✔ FIQUE', 1: '➡ DIREITA' };
 const BONES = [
@@ -39,6 +39,14 @@ export function createHud() {
       el.style.setProperty('--cmd', COMMAND_COLORS[o.type]);
       el.querySelector('.label').textContent = commandLabel(o);
       el.style.setProperty('--p', String(Math.max(0, Math.min(1, progress))));
+    },
+    setProgress(text) {
+      const el = $('cmd-progress');
+      el.textContent = text ?? '';
+      el.classList.toggle('hidden', text == null);
+    },
+    setTutorialHelp(on) {
+      $('tutorial-help').classList.toggle('hidden', !on);
     },
     flash() {
       const f = $('flash');

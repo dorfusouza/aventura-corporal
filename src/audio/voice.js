@@ -8,6 +8,18 @@ export const PHRASES = {
   praise: ['Boa!', 'Isso aí!', 'Mandou bem!', 'Show!', 'Arrasou!'],
   oops: 'Opa!',
   go: 'Vai, vai, vai!',
+  tutorial: {
+    intro: 'Vamos aprender a jogar!',
+    jump: 'Pule por cima do tronco!',
+    duck: 'Agache para passar por baixo!',
+    left: 'Vá para a esquerda!',
+    right: 'Vá para a direita!',
+    punch: 'Dê um soco nas toras!',
+    run: 'Corra no lugar!',
+    center: 'Volte para o meio!',
+    stationDone: 'Muito bem!',
+    done: 'Muito bem! Você está pronto!',
+  },
 };
 
 export function randomPraise(rnd = Math.random) {

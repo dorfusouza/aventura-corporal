@@ -32,3 +32,22 @@ describe('setCommand', () => {
     expect(document.getElementById('command').style.getPropertyValue('--cmd')).toBe('#4da6ff');
   });
 });
+
+describe('setProgress', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('mostra e esconde o progresso da estação', () => {
+    const classes = new Set(['hidden']);
+    const el = {
+      textContent: '',
+      classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+    };
+    const canvas = { getContext: () => ({}) };
+    vi.stubGlobal('document', { getElementById: (id) => (id === 'cmd-progress' ? el : canvas) });
+    const hud = createHud();
+    hud.setProgress('2/3');
+    expect(el.textContent).toBe('2/3');
+    expect(classes.has('hidden')).toBe(false);
+    hud.setProgress(null);
+    expect(classes.has('hidden')).toBe(true);
+  });
+});

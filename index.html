@@ -12,6 +12,8 @@
       <div id="lives"></div>
       <div id="meters">0 m</div>
       <div id="command" class="hidden"><div class="ring"></div><span class="label"></span></div>
+      <div id="cmd-progress" class="hidden"></div>
+      <div id="tutorial-help" class="hidden">Enter pula a estação · Esc volta ao menu</div>
     </div>
 
     <div id="cam" class="hidden">
@@ -29,6 +31,7 @@
         <button data-start="easy" disabled>Easy<small>avanço automático</small></button>
         <button data-start="hard" disabled>Hard<small>corra no lugar</small></button>
       </div>
+      <button data-tutorial class="tutorial-btn" disabled>🎓 Aprender a jogar<small>aquecimento guiado</small></button>
       <p id="assets-status" class="help">Carregando cenário…</p>
       <label class="kb"><input type="checkbox" id="kb-mode" /> Jogar pelo teclado</label>
       <p class="records">Recorde Easy: <b id="rec-easy">0</b> m · Recorde Hard: <b id="rec-hard">0</b> m</p>
@@ -65,6 +68,16 @@
         <button id="btn-retry">Tentar novamente</button>
         <button id="btn-keyboard">Jogar pelo teclado</button>
       </div>
+    </section>
+
+    <section id="screen-tutorial-done" class="screen hidden">
+      <h2>Você está pronto! 🎉</h2>
+      <p>Agora é para valer. Escolha como jogar:</p>
+      <div class="buttons">
+        <button id="btn-tut-easy">Jogar Easy<small>avanço automático</small></button>
+        <button id="btn-tut-hard">Jogar Hard<small>corra no lugar</small></button>
+      </div>
+      <div class="buttons"><button id="btn-tut-menu">Menu</button></div>
     </section>
 
     <script type="module" src="/src/main.js"></script>
