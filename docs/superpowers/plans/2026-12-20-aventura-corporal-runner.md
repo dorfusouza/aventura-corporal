@@ -3031,6 +3031,212 @@ git commit -m "feat: música gerada por código com tema por bioma"
 
 ---
 
+### Task 12: Voz falando os comandos
+
+> Executar **depois da Task 11**. Motivo: crianças pequenas nem sempre conseguem ler o comando na tela.
+
+**Files:**
+- Create: `src/audio/voice.js`
+- Modify: `src/main.js` (falar no aviso, tecla V), `index.html` (ajuda do teclado)
+- Test: `tests/voice.test.js`
+
+**Interfaces:**
+- Consumes: formato `GameObstacle` (`type`, `hint`) e o evento `warn` de `rules.step` (Task 3); `handleEvent` e o listener de `keydown` de `main.js` (Tasks 9 e 11).
+- Produces:
+  - `PHRASES = { jump: 'Pula!', duck: 'Agacha!', punch: 'Soco!', left: 'Esquerda!', right: 'Direita!', stay: 'Fica!' }`
+  - `phraseFor(obstacle) → string`
+  - `pickVoice(voices: SpeechSynthesisVoice[]) → voice|null` (prefere `pt-BR`, depois qualquer `pt*`)
+  - `createVoice(synth = speechSynthesis) → { say(text), toggle() → boolean (true = ligada) }`. Sem `speechSynthesis` disponível, vira no-op.
+
+- [ ] **Step 1: Escrever os testes**
+
+`tests/voice.test.js`:
+```js
+import { describe, it, expect, beforeAll } from 'vitest';
+import { PHRASES, phraseFor, pickVoice, createVoice } from '../src/audio/voice.js';
+
+beforeAll(() => {
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) { this.text = text; }
+  };
+});
+
+function fakeSynth(voices = []) {
+  return {
+    spoken: [],
+    cancelled: 0,
+    getVoices: () => voices,
+    addEventListener() {},
+    cancel() { this.cancelled++; },
+    speak(u) { this.spoken.push(u); },
+  };
+}
+
+describe('phraseFor', () => {
+  it('fala o comando de cada obstáculo', () => {
+    expect(phraseFor({ type: 'jump' })).toBe('Pula!');
+    expect(phraseFor({ type: 'duck' })).toBe('Agacha!');
+    expect(phraseFor({ type: 'punch' })).toBe('Soco!');
+    expect(phraseFor({ type: 'lane', hint: -1 })).toBe('Esquerda!');
+    expect(phraseFor({ type: 'lane', hint: 1 })).toBe('Direita!');
+    expect(phraseFor({ type: 'lane', hint: 0 })).toBe('Fica!');
+  });
+});
+
+describe('pickVoice', () => {
+  it('prefere pt-BR, depois qualquer português', () => {
+    const br = { lang: 'pt-BR', name: 'Maria' };
+    const pt = { lang: 'pt-PT', name: 'Helia' };
+    const en = { lang: 'en-US', name: 'Zira' };
+    expect(pickVoice([en, pt, br])).toBe(br);
+    expect(pickVoice([en, pt])).toBe(pt);
+    expect(pickVoice([en])).toBe(null);
+  });
+});
+
+describe('createVoice', () => {
+  it('fala em pt-BR, interrompendo a fala anterior', () => {
+    const br = { lang: 'pt-BR', name: 'Maria' };
+    const s = fakeSynth([br]);
+    const v = createVoice(s);
+    v.say(PHRASES.jump);
+    expect(s.cancelled).toBe(1);
+    expect(s.spoken).toHaveLength(1);
+    expect(s.spoken[0].text).toBe('Pula!');
+    expect(s.spoken[0].lang).toBe('pt-BR');
+    expect(s.spoken[0].voice).toBe(br);
+  });
+  it('desligada não fala', () => {
+    const s = fakeSynth();
+    const v = createVoice(s);
+    expect(v.toggle()).toBe(false);
+    v.say('Pula!');
+    expect(s.spoken).toHaveLength(0);
+    expect(v.toggle()).toBe(true);
+  });
+  it('sem speechSynthesis não quebra', () => {
+    const v = createVoice(undefined);
+    expect(() => v.say('Pula!')).not.toThrow();
+  });
+});
+```
+
+- [ ] **Step 2: Rodar e ver falhar**
+
+Run: `npm test -- tests/voice.test.js`
+Expected: FAIL — módulo `src/audio/voice.js` não existe.
+
+- [ ] **Step 3: Implementar `src/audio/voice.js`**
+
+```js
+export const PHRASES = {
+  jump: 'Pula!',
+  duck: 'Agacha!',
+  punch: 'Soco!',
+  left: 'Esquerda!',
+  right: 'Direita!',
+  stay: 'Fica!',
+};
+
+export function phraseFor(o) {
+  if (o.type === 'lane') {
+    if (o.hint < 0) return PHRASES.left;
+    if (o.hint > 0) return PHRASES.right;
+    return PHRASES.stay;
+  }
+  return PHRASES[o.type];
+}
+
+export function pickVoice(voices) {
+  return (
+    voices.find((v) => v.lang === 'pt-BR') ??
+    voices.find((v) => v.lang?.toLowerCase().startsWith('pt')) ??
+    null
+  );
+}
+
+export function createVoice(synth = globalThis.speechSynthesis) {
+  let enabled = true;
+  let voice = null;
+  const load = () => {
+    voice = pickVoice(synth?.getVoices?.() ?? []);
+  };
+  load();
+  synth?.addEventListener?.('voiceschanged', load);
+
+  return {
+    say(text) {
+      if (!synth || !enabled || !text) return;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'pt-BR';
+      if (voice) u.voice = voice;
+      u.rate = 1.2;
+      u.pitch = 1.1;
+      synth.speak(u);
+    },
+    toggle() {
+      enabled = !enabled;
+      if (!enabled) synth?.cancel();
+      return enabled;
+    },
+  };
+}
+```
+
+- [ ] **Step 4: Rodar e ver passar**
+
+Run: `npm test -- tests/voice.test.js`
+Expected: PASS (6 testes).
+
+- [ ] **Step 5: Integrar em `src/main.js`**
+
+1. Import, junto aos outros:
+```js
+import { createVoice, phraseFor } from './audio/voice.js';
+```
+2. Logo depois da linha `const music = createMusic(() => sfx.context());`:
+```js
+const voice = createVoice();
+```
+3. Em `handleEvent`, trocar
+```js
+    case 'warn': sfx.play('warn'); break;
+```
+por
+```js
+    case 'warn': sfx.play('warn'); voice.say(phraseFor(ev.obstacle)); break;
+```
+4. No listener de `keydown` da janela, logo antes do bloco `if (e.code === 'KeyM') {`:
+```js
+  if (e.code === 'KeyV') {
+    voice.toggle();
+    return;
+  }
+```
+
+- [ ] **Step 6: Atualizar a ajuda do teclado em `index.html`**
+
+Trocar ` · M música</p>` por ` · M música · V voz</p>` na linha `<p class="help">…`.
+
+- [ ] **Step 7: Rodar todos os testes e o build**
+
+Run:
+```powershell
+npm test
+npm run build
+```
+Expected: todos os testes passam; o build conclui sem erros.
+
+- [ ] **Step 8: Commit**
+
+```powershell
+git add src/audio/voice.js src/main.js index.html tests/voice.test.js
+git commit -m "feat: voz em português falando os comandos"
+```
+
+---
+
 ### Task 10: Calibração com a webcam real
 
 **Files:**
