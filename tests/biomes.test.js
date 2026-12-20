@@ -49,6 +49,13 @@ describe('biomas', () => {
   });
 });
 
+describe('tocha', () => {
+  it('tem uma chama marcada para a luz', () => {
+    const g = PROP_KINDS.torch('#6b4a2a');
+    expect(g.children.some((c) => c.userData.flame === true)).toBe(true);
+  });
+});
+
 describe('aro de comando', () => {
   it('cores fixas por comando', () => {
     expect(COMMAND_COLORS).toEqual({ jump: '#ffd34d', duck: '#4da6ff', lane: '#ff4d6d', punch: '#ff9a3c' });

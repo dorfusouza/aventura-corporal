@@ -289,9 +289,11 @@ world.resize();
 showMenu();
 
 const gltf = new GLTFLoader();
-loadModels((url) => gltf.loadAsync(url).then((g) => g.scene)).then((models) => {
-  world.setAssets(createAssetLibrary(models));
-  document.querySelectorAll('[data-start]').forEach((b) => (b.disabled = false));
-  $('assets-status').textContent = '';
-});
+loadModels((url) => gltf.loadAsync(url).then((g) => g.scene))
+  .then((models) => world.setAssets(createAssetLibrary(models)))
+  .catch((err) => console.warn('Falha ao preparar os modelos; seguindo com formas simples.', err))
+  .finally(() => {
+    document.querySelectorAll('[data-start]').forEach((b) => (b.disabled = false));
+    $('assets-status').textContent = '';
+  });
 requestAnimationFrame(frame);

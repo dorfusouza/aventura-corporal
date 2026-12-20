@@ -64,6 +64,7 @@ export function createWorld(canvas) {
   let assets = null;
   let currentBiome = null;
 
+  const torchProps = [];
   const cam = { x: 0, duck: 0, jumpT: Infinity };
 
   function rebuildProps(biome) {
@@ -71,6 +72,7 @@ export function createWorld(canvas) {
       props.remove(p);
       disposeObject(p);
     }
+    torchProps.length = 0;
     const rng = mulberry32([...biome.id].reduce((s, ch) => s * 31 + ch.charCodeAt(0), 7));
     const total = biome.props.reduce((s, p) => s + p.weight, 0);
     for (let i = 0; i < PROP_COUNT; i++) {
@@ -86,6 +88,7 @@ export function createWorld(canvas) {
         obj.position.x = (rng() - 0.5) * 30;
       }
       obj.userData.baseZ = rng() * PROP_SPAN;
+      if (obj.children.some((c) => c.userData.flame)) torchProps.push(obj);
       props.add(obj);
     }
   }
@@ -112,20 +115,37 @@ export function createWorld(canvas) {
     burstDone.clear();
   }
 
+  function placeTorchLight(light, t) {
+    light.intensity = t ? 2 : 0;
+    if (t) light.position.set(t.position.x, 2, t.position.z);
+  }
+
   function placeScenery(distance) {
     const offset = distance % DASH_GAP;
     for (const d of dashes) d.position.z = -d.userData.i * DASH_GAP + offset;
     for (const p of props.children) {
       p.position.z = ((p.userData.baseZ + distance) % PROP_SPAN) - (PROP_SPAN - 20);
     }
-    const torches = props.children
-      .filter((p) => p.position.z < 0 && p.position.z > -40 && p.children.some((c) => c.userData.flame))
-      .sort((a, b) => b.position.z - a.position.z);
-    torchLights.forEach((light, i) => {
-      const t = torches[i];
-      light.intensity = t ? 2 : 0;
-      if (t) light.position.set(t.position.x, 2, t.position.z);
-    });
+    if (torchProps.length === 0) {
+      torchLights[0].intensity = torchLights[1].intensity = 0;
+      return;
+    }
+    let best0 = null, best1 = null, score0 = Infinity, score1 = Infinity;
+    for (let i = 0; i < torchProps.length; i++) {
+      const t = torchProps[i];
+      const z = t.position.z;
+      if (z >= 0 || z <= -40) continue;
+      const dx = t.position.x - cam.x;
+      const sc = dx * dx + z * z;
+      if (sc < score0) {
+        best1 = best0; score1 = score0;
+        best0 = t; score0 = sc;
+      } else if (sc < score1) {
+        best1 = t; score1 = sc;
+      }
+    }
+    placeTorchLight(torchLights[0], best0);
+    placeTorchLight(torchLights[1], best1);
   }
 
   return {
