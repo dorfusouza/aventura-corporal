@@ -22,6 +22,16 @@ const TILE = 40; // o relevo se repete a cada 40 m para rolar sem costura
 const PERIOD = 3; // TILE * Z_FREQ = PERIOD
 const Z_FREQ = PERIOD / TILE;
 
+const DEFAULT_TRACK = 6.6; // 3 faixas de 2,2 m
+
+// Altura do relevo (local ao mesh do chão); mesma fórmula que monta a malha.
+export function reliefHeight(x, zLocal, trackWidth = DEFAULT_TRACK) {
+  const away = Math.max(0, Math.abs(x) - trackWidth / 2 - 1.5);
+  if (away <= 0) return 0;
+  const n = noise2(x * 0.08, zLocal * Z_FREQ, PERIOD);
+  return Math.min(away * 0.08, 1) * (n * 1.2 + 0.6) * Math.min(away / 6, 3);
+}
+
 export function makeTrailTexture(kind, color) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 256;
@@ -84,10 +94,8 @@ export function createTerrain(trackWidth) {
   const shade = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    const away = Math.max(0, Math.abs(x) - trackWidth / 2 - 1.5);
-    const n = noise2(x * 0.08, z * Z_FREQ, PERIOD);
-    pos.setY(i, away > 0 ? Math.min(away * 0.08, 1) * (n * 1.2 + 0.6) * Math.min(away / 6, 3) : 0);
-    shade[i] = n * 0.06;
+    pos.setY(i, reliefHeight(x, z, trackWidth));
+    shade[i] = noise2(x * 0.08, z * Z_FREQ, PERIOD) * 0.06;
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
@@ -111,6 +119,9 @@ export function createTerrain(trackWidth) {
       pathMat.color.set('#ffffff');
       pathMat.needsUpdate = true;
       hillsMat.color.set(biome.ground).offsetHSL(0, -0.1, -0.08);
+    },
+    heightAt(x, zWorld) {
+      return reliefHeight(x, zWorld - ground.position.z, trackWidth);
     },
     scroll(distance) {
       ground.position.z = -LEN / 2 + 20 + (distance % TILE);

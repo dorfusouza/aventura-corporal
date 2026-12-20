@@ -1,5 +1,25 @@
 import { describe, it, expect } from 'vitest';
-import { noise2 } from '../src/world/terrain.js';
+import { noise2, reliefHeight, createTerrain } from '../src/world/terrain.js';
+
+describe('reliefHeight', () => {
+  it('é zero na trilha e positivo longe dela', () => {
+    for (let z = -50; z < 50; z += 3.7) expect(reliefHeight(0, z)).toBe(0);
+    let max = 0;
+    for (let z = -50; z < 50; z += 1.3) max = Math.max(max, reliefHeight(30, z));
+    expect(max).toBeGreaterThan(0);
+  });
+  it('heightAt acompanha a rolagem do chão', () => {
+    const t = createTerrain(6.6);
+    t.scroll(13.5);
+    expect(t.heightAt(25, -30)).toBeCloseTo(reliefHeight(25, -30 - (-180 + 13.5), 6.6), 10);
+    t.scroll(0);
+    expect(t.heightAt(25, -30)).toBeCloseTo(reliefHeight(25, -30 + 180, 6.6), 10);
+    expect(t.heightAt(0, -30)).toBe(0);
+  });
+  it('repete a cada 40 m (rolagem sem costura)', () => {
+    expect(reliefHeight(20, 7.3)).toBeCloseTo(reliefHeight(20, 47.3), 10);
+  });
+});
 
 describe('noise2', () => {
   it('é determinístico e limitado', () => {

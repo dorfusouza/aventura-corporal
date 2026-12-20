@@ -9,9 +9,9 @@ export default {
   particles: { kind: 'fireflies', color: '#9ff7ff', count: 160 },
   fog: { color: '#2a1a45', near: 12, far: 95 },
   ground: '#3a2f4a',
-  path: '#544468',
+  path: '#5e4c78',
   line: '#7ef0ff',
-  light: { sun: '#b8a6ff', ambient: '#4a3a70' },
+  light: { sun: '#b8a6ff', ambient: '#6a58a0' },
   props: [
     { kind: 'crystalCluster', color: '#5ee0ff', weight: 0.3 },
     { kind: 'crystalCluster', color: '#ff6ad5', weight: 0.12 },

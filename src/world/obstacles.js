@@ -122,7 +122,7 @@ export const PROP_KINDS = {
   },
 };
 
-const RING = new THREE.RingGeometry(0.75, 1.0, 32);
+const RING = new THREE.RingGeometry(0.6, 1.05, 40);
 RING.userData.shared = true;
 
 export function buildMarker(obstacle) {
@@ -134,11 +134,12 @@ export function buildMarker(obstacle) {
     transparent: true,
     opacity: 0.85,
     depthWrite: false,
+    toneMapped: false,
   });
   for (const l of lanes) {
     const r = new THREE.Mesh(RING, material);
     r.rotation.x = -Math.PI / 2;
-    r.position.set(l * W, 0.04, 1.2);
+    r.position.set(l * W, 0.05, 1.2);
     r.userData.ring = true;
     g.add(r);
   }

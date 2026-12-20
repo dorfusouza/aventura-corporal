@@ -100,6 +100,10 @@ export function createWorld(canvas) {
     composer.setPixelRatio(ratio);
     renderer.shadowMap.enabled = quality.shadows;
     sun.castShadow = quality.shadows;
+    if (!quality.shadows) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
     scene.traverse((n) => {
       if (n.material) n.material.needsUpdate = true;
     });
@@ -155,6 +159,7 @@ export function createWorld(canvas) {
         obj.position.x = (rng() - 0.5) * 30;
       }
       obj.userData.baseZ = rng() * PROP_SPAN;
+      obj.userData.baseY = spec.ceiling ? null : (obj.position.y ?? 0);
       if (obj.children.some((c) => c.userData.flame)) torchProps.push(obj);
       props.add(obj);
     }
@@ -166,7 +171,7 @@ export function createWorld(canvas) {
     terrain.setBiome(biome);
     particles.setBiome(biome);
     sky.setBiome(biome);
-    dashMat.color.set(biome.line);
+    dashMat.color.set(biome.line).multiplyScalar(0.7);
     hemi.color.set(biome.light.ambient);
     sun.color.set(biome.light.sun);
     rebuildProps(biome);
@@ -193,6 +198,9 @@ export function createWorld(canvas) {
     for (const d of dashes) d.position.z = -d.userData.i * DASH_GAP + offset;
     for (const p of props.children) {
       p.position.z = ((p.userData.baseZ + distance) % PROP_SPAN) - (PROP_SPAN - 20);
+      if (p.userData.baseY !== null && p.userData.baseY !== undefined) {
+        p.position.y = terrain.heightAt(p.position.x, p.position.z) + p.userData.baseY;
+      }
     }
     if (torchProps.length === 0) {
       torchLights[0].intensity = torchLights[1].intensity = 0;
@@ -248,7 +256,7 @@ export function createWorld(canvas) {
         }
         m.position.z = -(o.at - game.distance);
         const marker = m.getObjectByName('marker');
-        if (marker?.children[0]) marker.children[0].material.opacity = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * Math.PI * 4);
+        if (marker?.children[0]) marker.children[0].material.opacity = 0.85 + 0.15 * Math.sin((performance.now() / 1000) * Math.PI * 4);
         if (o.type === 'punch' && o.result === 'hit') {
           if (!bursts.has(o.id) && !burstDone.has(o.id)) bursts.set(o.id, createBurst(m));
         } else {

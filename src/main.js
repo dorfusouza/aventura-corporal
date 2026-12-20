@@ -26,10 +26,13 @@ let qualityLevel = loadQuality();
 world.setQuality(qualityLevel);
 const qualityMonitor = createQualityMonitor();
 
-function setQualityLevel(level, announce) {
+const QUALITY_GRACE_MS = 2000;
+let gameStartedAt = 0;
+
+function setQualityLevel(level, announce, persist) {
   qualityLevel = level;
   world.setQuality(level);
-  saveQuality(level);
+  if (persist) saveQuality(level);
   if (announce) hud.banner(level === 'high' ? 'Qualidade alta' : 'Qualidade leve');
 }
 
@@ -110,6 +113,7 @@ function startGame() {
   app.pendingJump = app.pendingPunch = false;
   keyboard.reset();
   qualityMonitor.reset();
+  gameStartedAt = performance.now();
   world.reset(biomeAt(0));
   hud.setLives(app.game.lives);
   hud.setMeters(0);
@@ -215,7 +219,9 @@ function tickCalibration(now) {
 }
 
 function tickGame(dt) {
-  if (qualityLevel === 'high' && qualityMonitor.sample(dt)) setQualityLevel('low', true);
+  if (qualityLevel === 'high' && performance.now() - gameStartedAt > QUALITY_GRACE_MS && qualityMonitor.sample(dt)) {
+    setQualityLevel('low', true, false);
+  }
   const input = readInput();
   if (app.mode === 'camera' && !input.bodyVisible) {
     pause('body');
@@ -248,6 +254,7 @@ function tickResuming(now) {
   if (now >= app.resumeAt) {
     app.pendingJump = app.pendingPunch = false;
     keyboard.read();
+    qualityMonitor.reset();
     hud.show(null);
     music.play(biomeAt(app.game.biomeIndex).music);
     app.phase = 'playing';
@@ -282,7 +289,7 @@ $('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboar
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyQ') {
-    setQualityLevel(qualityLevel === 'high' ? 'low' : 'high', true);
+    setQualityLevel(qualityLevel === 'high' ? 'low' : 'high', true, true);
     qualityMonitor.reset();
     return;
   }
