@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { midiToFreq, scaleNote, barNotes, createMusic } from '../src/audio/music.js';
 import { BIOMES } from '../src/biomes/index.js';
 
@@ -92,5 +92,69 @@ describe('createMusic sem áudio liberado', () => {
   it('duck sem contexto não quebra', () => {
     const m = createMusic(() => null);
     expect(() => { m.play(theme); m.duck(); }).not.toThrow();
+  });
+});
+
+function fakeCtx() {
+  const calls = [];
+  const param = () => ({
+    value: 0,
+    cancelScheduledValues: (t) => calls.push(['cancel', t]),
+    setValueAtTime: (v, t) => calls.push(['set', v, t]),
+    linearRampToValueAtTime: (v, t) => calls.push(['ramp', v, t]),
+    exponentialRampToValueAtTime: () => {},
+  });
+  const node = () => ({ connect: (n) => n ?? {}, start() {}, stop() {}, gain: param(), frequency: param(), Q: param(),
+    threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() });
+  const ctx = {
+    currentTime: 0, sampleRate: 1000, destination: {}, nodes: 0,
+    createGain: () => { ctx.nodes++; const n = node(); if (!ctx.master) { ctx.master = n; calls.length = 0; } return n; },
+    createDynamicsCompressor: node, createOscillator: () => { ctx.nodes++; return node(); },
+    createBufferSource: () => { ctx.nodes++; return node(); }, createBiquadFilter: node,
+    createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
+  };
+  return { ctx, calls };
+}
+
+describe('duck / mute / stall com AudioContext falso', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('duck mudo é no-op', () => {
+    const { ctx, calls } = fakeCtx();
+    const m = createMusic(() => ctx);
+    m.play(theme);
+    m.toggleMute();
+    calls.length = 0;
+    m.duck();
+    expect(calls).toEqual([]);
+  });
+  it('duck cancela, fixa o valor e faz rampas', () => {
+    const { ctx, calls } = fakeCtx();
+    const m = createMusic(() => ctx);
+    m.play(theme);
+    calls.length = 0;
+    m.duck();
+    expect(calls.map((c) => c[0])).toEqual(['cancel', 'set', 'ramp', 'set', 'ramp']);
+  });
+  it('mute após duck cancela a automação e termina em 0', () => {
+    const { ctx, calls } = fakeCtx();
+    const m = createMusic(() => ctx);
+    m.play(theme);
+    m.duck();
+    calls.length = 0;
+    expect(m.toggleMute()).toBe(true);
+    expect(calls).toEqual([['cancel', 0], ['set', 0, 0]]);
+  });
+  it('depois de travar, o agendador não toca notas de passos passados', () => {
+    vi.useFakeTimers();
+    const { ctx } = fakeCtx();
+    const m = createMusic(() => ctx);
+    m.play(theme);
+    ctx.currentTime = 100;
+    ctx.nodes = 0;
+    vi.advanceTimersByTime(30);
+    // somente ~1 janela de lookahead (0.12s a 120bpm = ~1 passo), nunca ~200 passos perdidos
+    expect(ctx.nodes).toBeLessThan(30);
+    expect(ctx.nodes).toBeGreaterThan(0);
   });
 });

@@ -171,7 +171,15 @@ export function createMusic(getContext) {
     },
     toggleMute() {
       muted = !muted;
-      if (master) master.gain.value = muted ? 0 : VOLUME;
+      if (master) {
+        const ctx = getContext();
+        if (ctx) {
+          master.gain.cancelScheduledValues(ctx.currentTime);
+          master.gain.setValueAtTime(muted ? 0 : VOLUME, ctx.currentTime);
+        } else {
+          master.gain.value = muted ? 0 : VOLUME;
+        }
+      }
       return muted;
     },
     duck() {
