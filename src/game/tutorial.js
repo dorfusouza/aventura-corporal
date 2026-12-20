@@ -122,16 +122,17 @@ export function stepTutorial(st, input, dt) {
 
 export function skipStation(st) {
   if (st.done) return [];
-  const events = [];
   if (st.pending === 'station') {
-    // a estação atual já terminou e espera o intervalo: pular avança para a próxima já instruída
+    // a estação atual já terminou e espera o intervalo: encerra a pausa e instrui a próxima
     st.index++;
     st.count = 0;
     st.runTime = 0;
     st.idle = 0;
     st.pending = null;
     st.cooldown = 0;
+    return [{ type: 'instruct', station: STATIONS[st.index] }];
   }
+  const events = [];
   st.pending = null;
   st.cooldown = 0;
   finishStation(st, events);

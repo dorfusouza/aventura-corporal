@@ -11,6 +11,10 @@ function wait(st, seconds, input = IDLE) {
   return out;
 }
 
+function skipTo(st, id) {
+  while (currentStation(st).id !== id) skipStation(st);
+}
+
 describe('tutorial', () => {
   it('tem as seis estações na ordem certa', () => {
     expect(STATIONS.map((s) => s.id)).toEqual(['jump', 'duck', 'left', 'right', 'punch', 'run']);
@@ -58,8 +62,7 @@ describe('tutorial', () => {
   it('agachar conta só na borda de subida', () => {
     const st = createTutorial();
     startTutorial(st);
-    skipStation(st);
-    wait(st, TUTORIAL.stationCooldown);
+    skipTo(st, 'duck');
     expect(types(stepTutorial(st, inp({ ducking: true }), 0.016))).toEqual(['hit']);
     wait(st, TUTORIAL.hitCooldown, inp({ ducking: true }));
     expect(stepTutorial(st, inp({ ducking: true }), 0.016)).toEqual([]); // continua agachado
@@ -70,8 +73,7 @@ describe('tutorial', () => {
   it('esquerda conta na transição para -1, pede para voltar ao meio e não conta parado', () => {
     const st = createTutorial();
     startTutorial(st);
-    skipStation(st); skipStation(st);
-    wait(st, TUTORIAL.stationCooldown);
+    skipTo(st, 'left');
     expect(currentStation(st).id).toBe('left');
     expect(types(stepTutorial(st, inp({ lane: -1 }), 0.016))).toEqual(['hit', 'center']);
     wait(st, TUTORIAL.hitCooldown, inp({ lane: -1 }));
@@ -83,7 +85,8 @@ describe('tutorial', () => {
   it('mudança de faixa durante o intervalo atualiza a faixa anterior (sem acerto fantasma)', () => {
     const st = createTutorial();
     startTutorial(st);
-    skipStation(st); skipStation(st);
+    skipTo(st, 'duck');
+    skipStation(st); // termina duck: pausa antes de left
     stepTutorial(st, inp({ lane: -1 }), 0.016); // durante o intervalo da estação
     wait(st, TUTORIAL.stationCooldown, inp({ lane: -1 }));
     expect(stepTutorial(st, inp({ lane: -1 }), 0.016)).toEqual([]);
@@ -92,8 +95,7 @@ describe('tutorial', () => {
   it('o último acerto de esquerda conclui sem pedir para voltar ao meio', () => {
     const st = createTutorial();
     startTutorial(st);
-    skipStation(st); skipStation(st);
-    wait(st, TUTORIAL.stationCooldown);
+    skipTo(st, 'left');
     const all = [];
     for (let i = 0; i < 3; i++) {
       all.push(...stepTutorial(st, inp({ lane: -1 }), 0.016));
@@ -105,8 +107,7 @@ describe('tutorial', () => {
   it('corrida soma tempo só com cadência suficiente e conclui em 5 s', () => {
     const st = createTutorial();
     startTutorial(st);
-    for (let i = 0; i < 5; i++) skipStation(st);
-    wait(st, TUTORIAL.stationCooldown);
+    skipTo(st, 'run');
     expect(currentStation(st).id).toBe('run');
     wait(st, 2, inp({ cadence: 0.5 }));
     expect(st.runTime).toBe(0);
@@ -132,12 +133,24 @@ describe('tutorial', () => {
     const st = createTutorial();
     startTutorial(st);
     expect(types(skipStation(st))).toEqual(['stationDone']);
-    for (let i = 0; i < 4; i++) skipStation(st);
-    const evs = skipStation(st);
-    expect(types(evs)).toEqual(['stationDone', 'done']);
+    // Enter durante a pausa só adianta a próxima estação, sem concluí-la
+    expect(skipStation(st)).toEqual([{ type: 'instruct', station: STATIONS[1] }]);
+    expect(currentStation(st).id).toBe('duck');
+    skipTo(st, 'run');
+    expect(types(skipStation(st))).toEqual(['stationDone', 'done']);
     expect(st.done).toBe(true);
     expect(skipStation(st)).toEqual([]);
     expect(stepTutorial(st, inp({ jump: true }), 0.1)).toEqual([]);
+  });
+
+  it('pular durante o intervalo de acerto conclui só a estação atual', () => {
+    const st = createTutorial();
+    startTutorial(st);
+    stepTutorial(st, inp({ jump: true }), 0.016);
+    expect(types(skipStation(st))).toEqual(['stationDone']);
+    expect(currentStation(st).id).toBe('jump');
+    expect(st.pending).toBe('station');
+    expect(wait(st, TUTORIAL.stationCooldown)).toEqual([{ type: 'instruct', station: STATIONS[1] }]);
   });
 
   it('rep muda a cada acerto e a cada estação (ids de obstáculo novos)', () => {
