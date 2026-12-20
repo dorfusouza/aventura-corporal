@@ -6,6 +6,7 @@ import { buildObstacle, buildProp, disposeObject } from './obstacles.js';
 import { createBurst } from './burst.js';
 import { createSky } from './sky.js';
 import { createTerrain } from './terrain.js';
+import { createParticles } from './particles.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -20,6 +21,8 @@ const PROP_SPAN = 220;
 const PROP_COUNT = 90;
 const DASH_GAP = 6;
 const DASH_COUNT = 40;
+const WIND_COUNT = 40;
+const WIND_RESET_Z = -20;
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -28,7 +31,7 @@ export function createWorld(canvas) {
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 300);
@@ -45,6 +48,29 @@ export function createWorld(canvas) {
   scene.add(hemi, sun, sun.target);
   const torchLights = [new THREE.PointLight('#ffa040', 0, 12), new THREE.PointLight('#ffa040', 0, 12)];
   scene.add(...torchLights);
+
+  scene.add(camera);
+  const particles = createParticles();
+  scene.add(particles.object);
+
+  const windPos = new Float32Array(WIND_COUNT * 6);
+  const windGeo = new THREE.BufferGeometry();
+  windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
+  const windMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
+  const wind = new THREE.LineSegments(windGeo, windMat);
+  wind.frustumCulled = false;
+  const windZ = new Float32Array(WIND_COUNT);
+  const windLen = new Float32Array(WIND_COUNT);
+  for (let i = 0; i < WIND_COUNT; i++) {
+    const a = ((-60 + Math.random() * 300) * Math.PI) / 180; // laterais e acima
+    const r = 2.5 + Math.random() * 1.5;
+    windPos[i * 6] = windPos[i * 6 + 3] = Math.cos(a) * r;
+    windPos[i * 6 + 1] = windPos[i * 6 + 4] = Math.sin(a) * r;
+    windZ[i] = WIND_RESET_Z + Math.random() * (2 - WIND_RESET_Z);
+    windLen[i] = 0.6 + Math.random() * 0.8;
+  }
+  camera.add(wind);
+  let shakeT = 0;
 
   const terrain = createTerrain(TRACK);
   const sky = createSky();
@@ -114,6 +140,7 @@ export function createWorld(canvas) {
     currentBiome = biome;
     scene.fog = new THREE.Fog(biome.fog.color, biome.fog.near, biome.fog.far);
     terrain.setBiome(biome);
+    particles.setBiome(biome);
     sky.setBiome(biome);
     dashMat.color.set(biome.line);
     hemi.color.set(biome.light.ambient);
@@ -176,6 +203,9 @@ export function createWorld(canvas) {
       camera.position.set(0, EYE, 0);
     },
     setBiome,
+    shake() {
+      shakeT = 0.3;
+    },
     setAssets(lib) {
       assets = lib;
       clearObstacles();
@@ -227,6 +257,28 @@ export function createWorld(canvas) {
       cam.x += (input.lane * W - cam.x) * Math.min(1, dt * 10);
       const bob = Math.sin(game.distance * 2.2) * 0.05 * Math.min(game.speed / 6, 1);
       camera.position.set(cam.x, EYE + jumpY + cam.duck + bob, 0);
+      if (shakeT > 0) {
+        shakeT -= dt;
+        const k = (Math.max(shakeT, 0) / 0.3) * 0.16;
+        camera.position.x += (Math.random() - 0.5) * k;
+        camera.position.y += (Math.random() - 0.5) * k;
+      }
+      particles.update(dt, game.speed, cam.x);
+      const ratio = Math.min(1, game.speed / 9);
+      const fov = 70 + 10 * ratio;
+      if (Math.abs(camera.fov - fov) > 0.05) {
+        camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
+        camera.updateProjectionMatrix();
+      }
+      windMat.opacity = (0.35 * Math.max(0, ratio - 0.4)) / 0.6;
+      for (let i = 0; i < WIND_COUNT; i++) {
+        let z = windZ[i] + game.speed * 3 * dt;
+        if (z > 2) z = WIND_RESET_Z;
+        windZ[i] = z;
+        windPos[i * 6 + 2] = z;
+        windPos[i * 6 + 5] = z - windLen[i];
+      }
+      windGeo.attributes.position.needsUpdate = true;
       sky.object.position.x = camera.position.x;
       sky.update(dt);
       sun.position.set(camera.position.x + 8, 18, 6);

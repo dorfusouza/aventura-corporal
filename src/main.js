@@ -168,7 +168,7 @@ function handleEvent(ev) {
       sfx.play('hit');
       if (Math.random() < 0.5) { voice.say(randomPraise()); music.duck(); }
       break;
-    case 'miss': sfx.play('miss'); hud.flash(); voice.say(PHRASES.oops); break;
+    case 'miss': sfx.play('miss'); hud.flash(); world.shake(); voice.say(PHRASES.oops); break;
     case 'biomeChanged': {
       const b = biomeAt(ev.biomeIndex);
       world.setBiome(b);

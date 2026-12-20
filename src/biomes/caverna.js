@@ -6,6 +6,7 @@ export default {
   sunColor: null,
   clouds: false,
   trail: 'stone',
+  particles: { kind: 'fireflies', color: '#9ff7ff', count: 160 },
   fog: { color: '#2a1a45', near: 12, far: 95 },
   ground: '#3a2f4a',
   path: '#544468',

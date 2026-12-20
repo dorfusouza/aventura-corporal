@@ -6,6 +6,7 @@ export default {
   sunColor: '#ffe6a8',
   clouds: true,
   trail: 'tiles',
+  particles: { kind: 'embers', color: '#ffb347', count: 140 },
   fog: { color: '#e3cf98', near: 25, far: 150 },
   ground: '#9c8a5a',
   path: '#b59b6b',
