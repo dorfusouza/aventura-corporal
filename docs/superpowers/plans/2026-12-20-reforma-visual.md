@@ -44,7 +44,7 @@
 
 ---
 
-### Task V1: Pipeline de modelos (manifesto, cópia, biblioteca)
+### Task 1: Pipeline de modelos (manifesto, cópia, biblioteca)
 
 **Files:**
 - Create: `scripts/copy-models.mjs`, `src/world/manifest.js`, `src/world/assets.js`, `tests/assets.test.js`, `public/models/kenney/*` (gerados pelo script)
@@ -349,7 +349,7 @@ git commit -m "feat: pipeline de modelos Kenney (manifesto, cópia e biblioteca)
 
 ---
 
-### Task V2: Cores de comando, aro no chão e anel do HUD
+### Task 2: Cores de comando, aro no chão e anel do HUD
 
 **Files:**
 - Modify: `src/config.js`, `src/world/obstacles.js`, `src/ui/hud.js`, `src/style.css`, `tests/biomes.test.js`, `tests/hud.test.js`
@@ -455,14 +455,14 @@ git commit -m "feat: aro de comando colorido no chão e no HUD"
 
 ---
 
-### Task V3: Obstáculos com modelos + quebra do soco
+### Task 3: Obstáculos com modelos + quebra do soco
 
 **Files:**
 - Modify: `src/world/obstacles.js`, `src/world/scene.js`, `src/biomes/*.js` (só `obstacles`), `tests/biomes.test.js`
 - Create: `src/world/burst.js`
 
 **Interfaces:**
-- Consumes: `createAssetLibrary` (V1), `buildMarker` (V2).
+- Consumes: `createAssetLibrary` (Task 1), `buildMarker` (Task 2).
 - Produces:
   - Biomas: `obstacles[type] = { shape, color, fallback }` — `shape` pode ser de modelo; `fallback` é uma forma procedural existente.
   - `buildObstacle(obstacle, biome, assets = null)`: tenta `shape` (as formas de modelo recebem `(color, obstacle, assets)` e retornam `null` se faltar modelo); se `null`/inexistente, usa `fallback`.
@@ -701,7 +701,7 @@ git commit -m "feat: obstáculos com modelos Kenney e quebra do soco"
 
 ---
 
-### Task V4: Props por modelo (cenário de cada bioma) + pré-carga
+### Task 4: Props por modelo (cenário de cada bioma) + pré-carga
 
 **Files:**
 - Modify: `src/biomes/*.js` (só `props`), `src/world/obstacles.js` (`buildProp`), `src/world/scene.js` (`rebuildProps`), `src/main.js`, `index.html`, `tests/biomes.test.js`
@@ -877,7 +877,7 @@ git commit -m "feat: cenário com modelos Kenney por bioma e pré-carga"
 
 ---
 
-### Task V5: Atmosfera — renderização, céu, terreno, trilha, bloom
+### Task 5: Atmosfera — renderização, céu, terreno, trilha, bloom
 
 **Files:**
 - Create: `src/world/sky.js`, `src/world/terrain.js`, `tests/terrain.test.js`
@@ -1123,7 +1123,7 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 ```
 `render()` usa `composer.render()` quando o bloom estiver ligado; `resize()` chama `composer.setSize(w, h)` e `bloom.resolution.set(w / 2, h / 2)`.
-- Props e obstáculos de modelo já projetam sombra (V1). Props procedurais: `castShadow = true` nos meshes criados por `mesh()`.
+- Props e obstáculos de modelo já projetam sombra (Task 1). Props procedurais: `castShadow = true` nos meshes criados por `mesh()`.
 
 - [ ] **Step 5: Dados e teste dos biomas**
 
@@ -1139,7 +1139,7 @@ git commit -m "feat: céu, terreno com relevo, trilha texturizada, sombras e blo
 
 ---
 
-### Task V6: Partículas e sensação de velocidade
+### Task 6: Partículas e sensação de velocidade
 
 **Files:**
 - Create: `src/world/particles.js`
@@ -1238,7 +1238,7 @@ git commit -m "feat: partículas por bioma, FOV dinâmico, vento e tremor ao err
 
 ---
 
-### Task V7: Níveis de qualidade (Alta/Leve, automático, tecla Q)
+### Task 7: Níveis de qualidade (Alta/Leve, automático, tecla Q)
 
 **Files:**
 - Create: `src/world/quality.js`, `tests/quality.test.js`
@@ -1411,7 +1411,7 @@ git commit -m "feat: qualidade alta/leve com rebaixamento automático e tecla Q"
 
 ---
 
-### Task V8: Verificação visual (controlador)
+### Task 8: Verificação visual (controlador)
 
 Sem subagente implementador. O controlador:
 1. Sobe o dev server, abre o jogo no navegador embutido com o patch de rAF de depuração, joga pelo teclado no Easy.
