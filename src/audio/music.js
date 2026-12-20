@@ -253,6 +253,7 @@ export function createMusic(getContext) {
         urls.map(async (url) => {
           try {
             raw.set(url, await fetchFn(url));
+            ensure();
           } catch (err) {
             console.warn(`Música não carregou (${url}); usando a música gerada.`, err);
           }
