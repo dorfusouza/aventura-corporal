@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
-import { PHRASES, phraseFor, pickVoice, createVoice, randomPraise } from '../src/audio/voice.js';
+import { PHRASES, phraseFor, pickVoice, createVoice, randomPraise, isMaleVoice, randomPunchPraise, milestoneCrossed } from '../src/audio/voice.js';
 
 beforeAll(() => {
   globalThis.SpeechSynthesisUtterance = class {
@@ -114,5 +114,57 @@ describe('frases do tutorial', () => {
       stationDone: 'Muito bem!',
       done: 'Muito bem! Você está pronto!',
     });
+  });
+});
+
+describe('voz masculina', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  it('reconhece vozes masculinas pt-BR pelo nome', () => {
+    expect(isMaleVoice({ name: 'Microsoft Antonio Online (Natural) - Portuguese (Brazil)' })).toBe(true);
+    expect(isMaleVoice({ name: 'Microsoft Daniel - Portuguese (Brazil)' })).toBe(true);
+    expect(isMaleVoice({ name: 'Microsoft Donato Online (Natural)' })).toBe(true);
+    expect(isMaleVoice({ name: 'Microsoft Maria - Portuguese (Brazil)' })).toBe(false);
+    expect(isMaleVoice({ name: 'Google português do Brasil' })).toBe(false);
+    expect(isMaleVoice(null)).toBe(false);
+  });
+  it('prefere masculina neural, depois masculina comum, sobre feminina neural', () => {
+    const maria = { lang: 'pt-BR', name: 'Microsoft Maria - Portuguese (Brazil)' };
+    const francisca = { lang: 'pt-BR', name: 'Microsoft Francisca Online (Natural)' };
+    const daniel = { lang: 'pt-BR', name: 'Microsoft Daniel - Portuguese (Brazil)' };
+    const antonio = { lang: 'pt-BR', name: 'Microsoft Antonio Online (Natural) - Portuguese (Brazil)' };
+    expect(pickVoice([maria, francisca, daniel, antonio])).toBe(antonio);
+    expect(pickVoice([maria, francisca, daniel])).toBe(daniel);
+    expect(pickVoice([maria, francisca])).toBe(francisca);
+  });
+  it('voz masculina fala mais rápido sem afinar', () => {
+    const daniel = { lang: 'pt-BR', name: 'Microsoft Daniel - Portuguese (Brazil)' };
+    const s = fakeSynth([daniel]);
+    createVoice(s).say('Pula!');
+    vi.runAllTimers();
+    expect(s.spoken[0].voice).toBe(daniel);
+    expect(s.spoken[0].rate).toBe(1.25);
+    expect(s.spoken[0].pitch).toBe(1);
+  });
+});
+
+describe('frases motivacionais', () => {
+  it('textos novos', () => {
+    expect(PHRASES.praise).toEqual(['Boa!', 'Isso aí, campeão!', 'Mandou muito!', 'Você é fera!', 'Show de bola!', 'Arrasou!']);
+    expect(PHRASES.oops).toBe('Bora! Você consegue!');
+    expect(PHRASES.start).toBe('Preparado? Vamos com tudo!');
+    expect(PHRASES.milestone(200)).toBe('200 metros! Continua assim!');
+    expect(PHRASES.biome('Cânion')).toBe('Bem-vindo: Cânion! Vamos com tudo!');
+  });
+  it('elogio do soco', () => {
+    expect(randomPunchPraise(() => 0)).toBe('Que golpe!');
+    expect(randomPunchPraise(() => 0.99)).toBe('Na mosca!');
+  });
+  it('marco a cada 100 m', () => {
+    expect(milestoneCrossed(99.5, 100.2)).toBe(100);
+    expect(milestoneCrossed(150, 160)).toBeNull();
+    expect(milestoneCrossed(199, 201)).toBe(200);
+    expect(milestoneCrossed(0, 5)).toBeNull();
+    expect(milestoneCrossed(40, 60, 50)).toBe(50);
   });
 });
