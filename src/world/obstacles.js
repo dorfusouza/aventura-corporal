@@ -12,7 +12,9 @@ function mesh(geometry, color, glow = false) {
     roughness: 0.9,
     ...(glow ? { emissive: color, emissiveIntensity: 0.6 } : {}),
   });
-  return new THREE.Mesh(geometry, material);
+  const m = new THREE.Mesh(geometry, material);
+  m.castShadow = true;
+  return m;
 }
 
 function place(obj, x, y, z = 0) {

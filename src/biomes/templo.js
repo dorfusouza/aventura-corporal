@@ -1,7 +1,11 @@
 export default {
   id: 'templo',
   name: 'Templo Antigo',
-  sky: '#e9d8a6',
+  skyTop: '#5a7fd0',
+  skyHorizon: '#ffe2b0',
+  sunColor: '#ffe6a8',
+  clouds: true,
+  trail: 'tiles',
   fog: { color: '#e3cf98', near: 25, far: 150 },
   ground: '#9c8a5a',
   path: '#b59b6b',

@@ -1,7 +1,11 @@
 export default {
   id: 'floresta',
   name: 'Floresta',
-  sky: '#8fd3ff',
+  skyTop: '#3f8fe0',
+  skyHorizon: '#cfeaff',
+  sunColor: '#fff2c4',
+  clouds: true,
+  trail: 'dirt',
   fog: { color: '#a8d8c0', near: 25, far: 150 },
   ground: '#4f8a3c',
   path: '#8b6b45',

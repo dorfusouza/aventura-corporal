@@ -16,7 +16,8 @@ describe('biomas', () => {
     expect(biomeAt(6).id).toBe('caverna');
   });
   it.each(BIOMES.map((b) => [b.id, b]))('%s tem dados completos e formas conhecidas', (_, b) => {
-    for (const k of ['name', 'sky', 'ground', 'path', 'line']) expect(b[k]).toBeTruthy();
+    for (const k of ['name', 'skyTop', 'skyHorizon', 'ground', 'path', 'line']) expect(b[k]).toBeTruthy();
+    expect(['dirt', 'sand', 'stone', 'tiles']).toContain(b.trail);
     expect(b.fog.far).toBeGreaterThan(b.fog.near);
     expect(b.props.length).toBeGreaterThan(0);
     for (const p of b.props) {

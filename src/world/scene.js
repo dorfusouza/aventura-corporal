@@ -4,6 +4,12 @@ import { biomeAt } from '../biomes/index.js';
 import { mulberry32 } from '../game/spawner.js';
 import { buildObstacle, buildProp, disposeObject } from './obstacles.js';
 import { createBurst } from './burst.js';
+import { createSky } from './sky.js';
+import { createTerrain } from './terrain.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const W = GAME.laneWidth;
 const TRACK = W * 3;
@@ -18,28 +24,36 @@ const DASH_COUNT = 40;
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 300);
   camera.rotation.x = -0.08;
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.8);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   sun.position.set(5, 10, 3);
-  scene.add(hemi, sun);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 });
+  scene.add(hemi, sun, sun.target);
   const torchLights = [new THREE.PointLight('#ffa040', 0, 12), new THREE.PointLight('#ffa040', 0, 12)];
   scene.add(...torchLights);
 
-  const groundMat = new THREE.MeshStandardMaterial({ flatShading: true });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 400), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.z = -150;
+  const terrain = createTerrain(TRACK);
+  const sky = createSky();
+  scene.add(terrain.object, sky.object);
 
-  const pathMat = new THREE.MeshStandardMaterial({ flatShading: true });
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(TRACK + 0.6, 400), pathMat);
-  path.rotation.x = -Math.PI / 2;
-  path.position.set(0, 0.01, -150);
-  scene.add(ground, path);
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.4, 0.85);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const bloomOn = true;
 
   const dashMat = new THREE.MeshBasicMaterial();
   const dashGeo = new THREE.PlaneGeometry(0.12, 2);
@@ -48,7 +62,7 @@ export function createWorld(canvas) {
     for (let i = 0; i < DASH_COUNT; i++) {
       const d = new THREE.Mesh(dashGeo, dashMat);
       d.rotation.x = -Math.PI / 2;
-      d.position.set(x, 0.02, 0);
+      d.position.set(x, 0.04, 0);
       d.userData.i = i;
       dashes.push(d);
       scene.add(d);
@@ -95,10 +109,9 @@ export function createWorld(canvas) {
 
   function setBiome(biome) {
     currentBiome = biome;
-    scene.background = new THREE.Color(biome.sky);
     scene.fog = new THREE.Fog(biome.fog.color, biome.fog.near, biome.fog.far);
-    groundMat.color.set(biome.ground);
-    pathMat.color.set(biome.path);
+    terrain.setBiome(biome);
+    sky.setBiome(biome);
     dashMat.color.set(biome.line);
     hemi.color.set(biome.light.ambient);
     sun.color.set(biome.light.sun);
@@ -121,6 +134,7 @@ export function createWorld(canvas) {
   }
 
   function placeScenery(distance) {
+    terrain.scroll(distance);
     const offset = distance % DASH_GAP;
     for (const d of dashes) d.position.z = -d.userData.i * DASH_GAP + offset;
     for (const p of props.children) {
@@ -210,13 +224,20 @@ export function createWorld(canvas) {
       cam.x += (input.lane * W - cam.x) * Math.min(1, dt * 10);
       const bob = Math.sin(game.distance * 2.2) * 0.05 * Math.min(game.speed / 6, 1);
       camera.position.set(cam.x, EYE + jumpY + cam.duck + bob, 0);
+      sky.object.position.x = camera.position.x;
+      sky.update(dt);
+      sun.position.set(camera.position.x + 8, 18, 6);
+      sun.target.position.set(camera.position.x, 0, -12);
     },
     render() {
-      renderer.render(scene, camera);
+      if (bloomOn) composer.render();
+      else renderer.render(scene, camera);
     },
     resize() {
       const w = window.innerWidth, h = window.innerHeight;
       renderer.setSize(w, h, false);
+      composer.setSize(w, h);
+      bloom.resolution.set(w / 2, h / 2);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },

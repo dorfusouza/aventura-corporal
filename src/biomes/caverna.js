@@ -1,7 +1,11 @@
 export default {
   id: 'caverna',
   name: 'Caverna de Cristais',
-  sky: '#1a1030',
+  skyTop: '#0b0718',
+  skyHorizon: '#2a1a45',
+  sunColor: null,
+  clouds: false,
+  trail: 'stone',
   fog: { color: '#2a1a45', near: 12, far: 95 },
   ground: '#3a2f4a',
   path: '#544468',

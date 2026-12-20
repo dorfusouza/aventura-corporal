@@ -1,7 +1,11 @@
 export default {
   id: 'canion',
   name: 'Cânion',
-  sky: '#f4b778',
+  skyTop: '#e2793e',
+  skyHorizon: '#ffd9a0',
+  sunColor: '#fff0c0',
+  clouds: true,
+  trail: 'sand',
   fog: { color: '#f0c49a', near: 30, far: 170 },
   ground: '#c8794a',
   path: '#e0a56f',
