@@ -15,6 +15,7 @@ import { createTracker } from './pose/tracker.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createQualityMonitor, loadQuality, saveQuality } from './world/quality.js';
 import { loadModels, createAssetLibrary } from './world/assets.js';
+import { createTutorial, startTutorial as beginTutorial, stepTutorial, skipStation, currentStation } from './game/tutorial.js';
 
 const $ = (id) => document.getElementById(id);
 const hud = createHud();
@@ -42,9 +43,12 @@ const video = $('video');
 const NEUTRAL_INPUT = { lane: 0, ducking: false, jump: false, punch: false, cadence: 0, bodyVisible: true };
 
 const app = {
-  phase: 'menu', // menu | loading | error | calibrating | playing | paused | resuming | over
+  phase: 'menu', // menu | loading | error | calibrating | playing | tutorial | tutorial-done | paused | resuming | over
   mode: 'camera', // camera | keyboard
   difficulty: 'easy',
+  after: 'game', // destino após a calibração: 'game' | 'tutorial'
+  tutorial: null,
+  tut: { distance: 0, obstacles: [], removeAt: 0 },
   game: null,
   detector: null,
   tracker: null,
@@ -57,6 +61,7 @@ const app = {
   calibEnd: 0,
   resumeAt: 0,
   pauseReason: null,
+  pausedFrom: null,
 };
 
 function showMenu() {
@@ -86,17 +91,23 @@ async function ensureCamera() {
   }
 }
 
-async function start(difficulty, mode) {
+async function start(difficulty, mode, after = 'game') {
   sfx.unlock();
   app.difficulty = difficulty;
   app.mode = mode;
+  app.after = after;
   hud.showCam(mode === 'camera');
   if (mode === 'camera') {
     if (!(await ensureCamera())) return;
     startCalibration(performance.now());
   } else {
-    startGame();
+    afterCalibration();
   }
+}
+
+function afterCalibration() {
+  if (app.after === 'tutorial') startTutorialPhase();
+  else startGame();
 }
 
 function startCalibration(now) {
@@ -118,13 +129,132 @@ function startGame() {
   hud.setLives(app.game.lives);
   hud.setMeters(0);
   hud.setCommand(null);
+  hud.setProgress(null);
+  hud.setTutorialHelp(false);
   hud.show(null);
   hud.banner(biomeAt(0).name, 'A expedição começou!');
   music.play(biomeAt(0).music);
   app.phase = 'playing';
 }
 
+
+const TUT_AHEAD = 8;
+const TUT_RUN_SPEED = 6;
+
+function tutObstacle() {
+  const st = app.tutorial;
+  const station = currentStation(st);
+  if (!station?.obstacle) return [];
+  return [{
+    id: 100000 + st.rep,
+    ...station.obstacle,
+    at: app.tut.distance + TUT_AHEAD,
+    warned: true,
+    resolved: false,
+    result: null,
+  }];
+}
+
+function startTutorialPhase() {
+  app.tutorial = createTutorial();
+  app.tut = { distance: 0, obstacles: [], removeAt: 0 };
+  app.poseInput = NEUTRAL_INPUT;
+  app.pendingJump = app.pendingPunch = false;
+  keyboard.reset();
+  world.reset(biomeAt(0));
+  hud.setLives(0, 0);
+  hud.setMeters(0);
+  hud.show(null);
+  hud.setTutorialHelp(true);
+  hud.banner('Aprender a jogar', 'Siga a voz!');
+  music.play(biomeAt(0).music);
+  voice.say(PHRASES.tutorial.intro);
+  app.phase = 'tutorial';
+  for (const ev of beginTutorial(app.tutorial)) handleTutorialEvent(ev);
+}
+
+function handleTutorialEvent(ev) {
+  switch (ev.type) {
+    case 'instruct':
+      app.tut.obstacles = tutObstacle();
+      voice.say(PHRASES.tutorial[ev.station.id]);
+      music.duck();
+      break;
+    case 'hit': {
+      sfx.play('hit');
+      voice.say(randomPraise());
+      music.duck();
+      const o = app.tut.obstacles[0];
+      if (o && o.type === 'punch') {
+        o.resolved = true;
+        o.result = 'hit'; // a cena faz as toras se espalharem
+      } else {
+        app.tut.obstacles = []; // some
+      }
+      break;
+    }
+    case 'center':
+      voice.say(PHRASES.tutorial.center);
+      break;
+    case 'stationDone':
+      voice.say(PHRASES.tutorial.stationDone);
+      app.tut.obstacles = app.tut.obstacles.filter((o) => o.result === 'hit');
+      break;
+    case 'done':
+      finishTutorial();
+      break;
+  }
+}
+
+function finishTutorial() {
+  voice.say(PHRASES.tutorial.done);
+  hud.setCommand(null);
+  hud.setProgress(null);
+  hud.setTutorialHelp(false);
+  hud.show('tutorial-done');
+  app.phase = 'tutorial-done';
+}
+
+function leaveTutorial() {
+  hud.setCommand(null);
+  hud.setProgress(null);
+  hud.setTutorialHelp(false);
+  keyboard.reset();
+  app.tutorial = null;
+  showMenu();
+}
+
+function tickTutorial(dt) {
+  const input = readInput();
+  if (app.mode === 'camera' && !input.bodyVisible) {
+    pause('body');
+    return;
+  }
+  const st = app.tutorial;
+  const wasPending = st.pending;
+  for (const ev of stepTutorial(st, input, dt)) handleTutorialEvent(ev);
+  if (app.phase !== 'tutorial') return;
+
+  // depois do intervalo de um acerto, um obstáculo novo aparece
+  if (wasPending === 'hit' && st.pending === null) app.tut.obstacles = tutObstacle();
+
+  const station = currentStation(st);
+  if (station?.id === 'run') {
+    app.tut.distance += Math.min(input.cadence / 2.5, 1) * TUT_RUN_SPEED * dt;
+    hud.setCommand(null);
+    hud.setProgress(`🏃 ${Math.floor(st.runTime)} / ${station.seconds} s`);
+  } else if (station) {
+    const shown = app.tut.obstacles.find((o) => !o.resolved) ?? { ...station.obstacle };
+    hud.setCommand(shown, 1);
+    hud.setProgress(`${st.count} / ${station.reps}`);
+  }
+  hud.setMeters(app.tut.distance);
+  world.sync({ obstacles: app.tut.obstacles, distance: app.tut.distance, speed: 0, biomeIndex: 0 }, input, dt);
+}
+
 function pause(reason) {
+  app.pausedFrom = app.phase;
+  hud.setTutorialHelp(false);
   music.stop();
   app.phase = 'paused';
   app.pauseReason = reason;
@@ -213,7 +343,7 @@ function tickCalibration(now) {
   const left = Math.ceil((app.calibEnd - now) / 1000);
   hud.setCalibText(left > 0 ? `Fique parado… ${left}` : 'Pronto!');
   if (now >= app.calibEnd) {
-    if (app.detector.finishCalibration()) startGame();
+    if (app.detector.finishCalibration()) afterCalibration();
     else startCalibration(now);
   }
 }
@@ -256,8 +386,14 @@ function tickResuming(now) {
     keyboard.read();
     qualityMonitor.reset();
     hud.show(null);
-    music.play(biomeAt(app.game.biomeIndex).music);
-    app.phase = 'playing';
+    hud.setTutorialHelp(app.pausedFrom === 'tutorial');
+    if (app.pausedFrom === 'tutorial') {
+      music.play(biomeAt(0).music);
+      app.phase = 'tutorial';
+    } else {
+      music.play(biomeAt(app.game.biomeIndex).music);
+      app.phase = 'playing';
+    }
   }
 }
 
@@ -270,6 +406,7 @@ function frame(now) {
     samplePose(now);
     if (app.phase === 'calibrating') tickCalibration(now);
     else if (app.phase === 'playing') tickGame(dt);
+    else if (app.phase === 'tutorial') tickTutorial(dt);
     else if (app.phase === 'paused') tickPaused(now);
     else if (app.phase === 'resuming') tickResuming(now);
     world.render();
@@ -285,6 +422,12 @@ $('btn-again').addEventListener('click', () => start(app.difficulty, app.mode));
 $('btn-menu').addEventListener('click', showMenu);
 $('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera'));
 $('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard'));
+document.querySelectorAll('[data-tutorial]').forEach((btn) =>
+  btn.addEventListener('click', () => start('easy', $('kb-mode').checked ? 'keyboard' : 'camera', 'tutorial')),
+);
+$('btn-tut-easy').addEventListener('click', () => { app.difficulty = 'easy'; startGame(); });
+$('btn-tut-hard').addEventListener('click', () => { app.difficulty = 'hard'; startGame(); });
+$('btn-tut-menu').addEventListener('click', leaveTutorial);
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
@@ -301,12 +444,21 @@ window.addEventListener('keydown', (e) => {
     hud.banner(music.toggleMute() ? 'Música desligada' : 'Música ligada');
     return;
   }
+  if (e.code === 'Enter' && app.phase === 'tutorial') {
+    for (const ev of skipStation(app.tutorial)) handleTutorialEvent(ev);
+    return;
+  }
+  if (e.code === 'Escape' && (app.phase === 'tutorial' || app.phase === 'tutorial-done' ||
+      (app.phase === 'paused' && app.pausedFrom === 'tutorial'))) {
+    leaveTutorial();
+    return;
+  }
   if (e.code !== 'KeyP') return;
-  if (app.phase === 'playing') pause('manual');
+  if (app.phase === 'playing' || app.phase === 'tutorial') pause('manual');
   else if (app.phase === 'paused' && app.pauseReason === 'manual') resume(performance.now());
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && app.phase === 'playing') pause('manual');
+  if (document.hidden && (app.phase === 'playing' || app.phase === 'tutorial')) pause('manual');
 });
 window.addEventListener('resize', () => world.resize());
 
@@ -325,7 +477,7 @@ loadModels((url) =>
   .then((models) => world.setAssets(createAssetLibrary(models)))
   .catch((err) => console.warn('Falha ao preparar os modelos; seguindo com formas simples.', err))
   .finally(() => {
-    document.querySelectorAll('[data-start]').forEach((b) => (b.disabled = false));
+    document.querySelectorAll('[data-start], [data-tutorial]').forEach((b) => (b.disabled = false));
     $('assets-status').textContent = '';
   });
 requestAnimationFrame(frame);
