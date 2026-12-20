@@ -26,12 +26,14 @@
       <h1>Aventura Corporal</h1>
       <p class="sub">Corra, pule, agache e soque para atravessar a expedição!</p>
       <div class="buttons">
-        <button data-start="easy">Easy<small>avanço automático</small></button>
-        <button data-start="hard">Hard<small>corra no lugar</small></button>
+        <button data-start="easy" disabled>Easy<small>avanço automático</small></button>
+        <button data-start="hard" disabled>Hard<small>corra no lugar</small></button>
       </div>
+      <p id="assets-status" class="help">Carregando cenário…</p>
       <label class="kb"><input type="checkbox" id="kb-mode" /> Jogar pelo teclado</label>
       <p class="records">Recorde Easy: <b id="rec-easy">0</b> m · Recorde Hard: <b id="rec-hard">0</b> m</p>
-      <p class="help">Teclado: ⬅ ➡ faixa · Espaço pula · ⬇ agacha · F soco · W corre (Hard) · P pausa · M música · V voz</p>
+      <p class="help">Teclado: ⬅ ➡ faixa · Espaço pula · ⬇ agacha · F soco · W corre (Hard) · P pausa · M música · V voz · Q qualidade</p>
+      <p class="help">Modelos 3D: Kenney.nl (CC0)</p>
     </section>
 
     <section id="screen-loading" class="screen hidden"><h2>Preparando a câmera…</h2></section>

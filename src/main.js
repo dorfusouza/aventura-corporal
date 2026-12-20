@@ -12,6 +12,8 @@ import { loadRecord, saveRecord } from './game/records.js';
 import { createGestureDetector } from './pose/gestures.js';
 import { startCamera, cameraErrorMessage } from './pose/camera.js';
 import { createTracker } from './pose/tracker.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadModels, createAssetLibrary } from './world/assets.js';
 
 const $ = (id) => document.getElementById(id);
 const hud = createHud();
@@ -285,4 +287,11 @@ window.addEventListener('resize', () => world.resize());
 world.reset(biomeAt(0));
 world.resize();
 showMenu();
+
+const gltf = new GLTFLoader();
+loadModels((url) => gltf.loadAsync(url).then((g) => g.scene)).then((models) => {
+  world.setAssets(createAssetLibrary(models));
+  document.querySelectorAll('[data-start]').forEach((b) => (b.disabled = false));
+  $('assets-status').textContent = '';
+});
 requestAnimationFrame(frame);

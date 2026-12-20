@@ -8,8 +8,15 @@ export default {
   line: '#f5e6b8',
   light: { sun: '#fff0c8', ambient: '#bba977' },
   props: [
-    { kind: 'column', color: '#d4c39a', weight: 0.6 },
-    { kind: 'rock', color: '#8f8466', weight: 0.4 },
+    { model: 'column', weight: 0.2, scale: [5, 7] },
+    { model: 'columnDamaged', weight: 0.14, scale: [3, 5] },
+    { model: 'obelisk', weight: 0.1, scale: [6, 9] },
+    { model: 'statueHead', weight: 0.06, scale: [2.5, 4] },
+    { model: 'statueBlock', weight: 0.08, scale: [0.8, 1.6] },
+    { model: 'potSmall', weight: 0.06, scale: [0.5, 0.9] },
+    { model: 'palmTall', weight: 0.14, scale: [5, 8] },
+    { kind: 'torch', color: '#6b4a2a', weight: 0.12 },
+    { model: 'cliffLarge', weight: 0.1, scale: [10, 16], tint: '#b8a888', far: true },
   ],
   obstacles: {
     jump: { shape: 'kBlock', color: '#b8a888', fallback: 'lowrock' },

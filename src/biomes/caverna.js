@@ -8,8 +8,12 @@ export default {
   line: '#7ef0ff',
   light: { sun: '#b8a6ff', ambient: '#4a3a70' },
   props: [
-    { kind: 'crystal', color: '#5ee0ff', weight: 0.6 },
-    { kind: 'rock', color: '#4b3f5e', weight: 0.4 },
+    { kind: 'crystalCluster', color: '#5ee0ff', weight: 0.3 },
+    { kind: 'crystalCluster', color: '#ff6ad5', weight: 0.12 },
+    { model: 'stoneTallA', weight: 0.16, scale: [3, 7], tint: '#7a68a8' },
+    { model: 'stoneTallG', weight: 0.12, scale: [2, 5], tint: '#6a5a98' },
+    { model: 'mushroomTan', weight: 0.1, scale: [0.6, 1.4], tint: '#9ff', emissive: '#2ad4ff', emissiveIntensity: 0.8 },
+    { model: 'stoneTallC', weight: 0.2, scale: [2, 4], tint: '#5a4a80', ceiling: true },
   ],
   obstacles: {
     jump: { shape: 'lowcrystal', color: '#7ef0ff' },

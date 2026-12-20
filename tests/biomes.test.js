@@ -19,7 +19,13 @@ describe('biomas', () => {
     for (const k of ['name', 'sky', 'ground', 'path', 'line']) expect(b[k]).toBeTruthy();
     expect(b.fog.far).toBeGreaterThan(b.fog.near);
     expect(b.props.length).toBeGreaterThan(0);
-    for (const p of b.props) expect(PROP_KINDS[p.kind]).toBeTypeOf('function');
+    for (const p of b.props) {
+      if (p.kind) expect(PROP_KINDS[p.kind]).toBeTypeOf('function');
+      else {
+        expect(MODELS[p.model], p.model).toBeTruthy();
+        expect(p.scale[1]).toBeGreaterThanOrEqual(p.scale[0]);
+      }
+    }
     for (const type of ['jump', 'duck', 'lane', 'punch']) {
       expect(OBSTACLE_SHAPES[b.obstacles[type].shape]).toBeTypeOf('function');
     }
@@ -31,7 +37,11 @@ describe('biomas', () => {
       expect(g.children.length).toBeGreaterThan(0);
     }
     const rng = mulberry32(1);
-    for (const p of b.props) expect(buildProp(p.kind, p.color, rng)).toBeTruthy();
+    const lib = fakeLib();
+    for (const p of b.props) {
+      expect(buildProp(p, rng, lib)).toBeTruthy();
+      expect(buildProp(p, rng, null)).toBeTruthy();
+    }
   });
   it('obstáculo de faixa só ocupa as faixas bloqueadas', () => {
     const g = buildObstacle({ id: 1, type: 'lane', at: 10, blocked: [-1] }, BIOMES[0]);

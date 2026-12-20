@@ -96,6 +96,28 @@ export const PROP_KINDS = {
     g.add(place(mesh(new THREE.BoxGeometry(1.8, 0.4, 1.8), c), 0, h + 0.2));
     return g;
   },
+  crystalCluster: (c, rng) => {
+    const g = new THREE.Group();
+    const n = 3 + Math.floor(rng() * 3);
+    for (let i = 0; i < n; i++) {
+      const h = 0.8 + rng() * 2.2;
+      const m = mesh(new THREE.OctahedronGeometry(0.4), c, true);
+      m.material.emissiveIntensity = 1.2;
+      m.scale.set(0.6, h, 0.6);
+      m.rotation.set((rng() - 0.5) * 0.7, rng() * Math.PI, (rng() - 0.5) * 0.7);
+      g.add(place(m, (rng() - 0.5) * 1.2, h * 0.35, (rng() - 0.5) * 1.2));
+    }
+    return g;
+  },
+  torch: (c) => {
+    const g = new THREE.Group();
+    g.add(place(mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), c), 0, 0.9));
+    const flame = mesh(new THREE.IcosahedronGeometry(0.18, 0), '#ffb347', true);
+    flame.material.emissiveIntensity = 2;
+    flame.userData.flame = true;
+    g.add(place(flame, 0, 1.95));
+    return g;
+  },
 };
 
 const RING = new THREE.RingGeometry(0.75, 1.0, 32);
@@ -218,10 +240,22 @@ export function buildObstacle(obstacle, biome, assets = null) {
   return group;
 }
 
-export function buildProp(kind, color, rng) {
-  const builder = PROP_KINDS[kind];
-  if (!builder) throw new Error(`Objeto de cenário desconhecido: ${kind}`);
-  return builder(color, rng);
+export function buildProp(spec, rng, assets = null) {
+  if (spec.kind) {
+    const builder = PROP_KINDS[spec.kind];
+    if (!builder) throw new Error(`Objeto de cenário desconhecido: ${spec.kind}`);
+    return builder(spec.color, rng);
+  }
+  const [lo, hi] = spec.scale;
+  const obj = assets?.make(spec.model, {
+    height: lo + rng() * (hi - lo),
+    tint: spec.tint,
+    emissive: spec.emissive,
+    emissiveIntensity: spec.emissiveIntensity,
+  });
+  if (!obj) return PROP_KINDS.rock(spec.tint ?? '#7d7d74', rng);
+  obj.rotation.y = rng() * Math.PI * 2;
+  return obj;
 }
 
 export function disposeObject(obj) {

@@ -11,7 +11,7 @@ const EYE = 1.6;
 const DUCK = -0.7;
 const JUMP_S = 0.6;
 const PROP_SPAN = 220;
-const PROP_COUNT = 70;
+const PROP_COUNT = 90;
 const DASH_GAP = 6;
 const DASH_COUNT = 40;
 
@@ -27,6 +27,8 @@ export function createWorld(canvas) {
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   sun.position.set(5, 10, 3);
   scene.add(hemi, sun);
+  const torchLights = [new THREE.PointLight('#ffa040', 0, 12), new THREE.PointLight('#ffa040', 0, 12)];
+  scene.add(...torchLights);
 
   const groundMat = new THREE.MeshStandardMaterial({ flatShading: true });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 400), groundMat);
@@ -60,6 +62,7 @@ export function createWorld(canvas) {
   const bursts = new Map(); // id → burst
   const burstDone = new Set(); // ids que já animaram a quebra
   let assets = null;
+  let currentBiome = null;
 
   const cam = { x: 0, duck: 0, jumpT: Infinity };
 
@@ -73,15 +76,22 @@ export function createWorld(canvas) {
     for (let i = 0; i < PROP_COUNT; i++) {
       let r = rng() * total;
       const spec = biome.props.find((p) => (r -= p.weight) <= 0) ?? biome.props[0];
-      const obj = buildProp(spec.kind, spec.color, rng);
+      const obj = buildProp(spec, rng, assets);
       const side = i % 2 === 0 ? 1 : -1;
-      obj.position.x = side * (TRACK / 2 + 2.5 + rng() * 22);
+      const near = TRACK / 2 + 2.5 + rng() * 22;
+      obj.position.x = side * (spec.far ? TRACK / 2 + 25 + rng() * 35 : near);
+      if (spec.ceiling) {
+        obj.rotation.z = Math.PI;
+        obj.position.y = 8 + rng() * 2;
+        obj.position.x = (rng() - 0.5) * 30;
+      }
       obj.userData.baseZ = rng() * PROP_SPAN;
       props.add(obj);
     }
   }
 
   function setBiome(biome) {
+    currentBiome = biome;
     scene.background = new THREE.Color(biome.sky);
     scene.fog = new THREE.Fog(biome.fog.color, biome.fog.near, biome.fog.far);
     groundMat.color.set(biome.ground);
@@ -108,6 +118,14 @@ export function createWorld(canvas) {
     for (const p of props.children) {
       p.position.z = ((p.userData.baseZ + distance) % PROP_SPAN) - (PROP_SPAN - 20);
     }
+    const torches = props.children
+      .filter((p) => p.position.z < 0 && p.position.z > -40 && p.children.some((c) => c.userData.flame))
+      .sort((a, b) => b.position.z - a.position.z);
+    torchLights.forEach((light, i) => {
+      const t = torches[i];
+      light.intensity = t ? 2 : 0;
+      if (t) light.position.set(t.position.x, 2, t.position.z);
+    });
   }
 
   return {
@@ -123,6 +141,8 @@ export function createWorld(canvas) {
     setBiome,
     setAssets(lib) {
       assets = lib;
+      clearObstacles();
+      if (currentBiome) rebuildProps(currentBiome);
     },
     sync(game, input, dt) {
       const live = new Set();

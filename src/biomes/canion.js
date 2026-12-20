@@ -8,8 +8,13 @@ export default {
   line: '#fff1d6',
   light: { sun: '#ffe0b0', ambient: '#d99a6c' },
   props: [
-    { kind: 'rock', color: '#b5603a', weight: 0.6 },
-    { kind: 'cactus', color: '#5f8f3e', weight: 0.4 },
+    { model: 'cactusTall', weight: 0.22, scale: [2.5, 4.5] },
+    { model: 'cactusShort', weight: 0.14, scale: [1.2, 2.2] },
+    { model: 'stoneTallA', weight: 0.14, scale: [4, 9], tint: '#e09a6a' },
+    { model: 'stoneTallG', weight: 0.12, scale: [3, 7], tint: '#d0845a' },
+    { model: 'stoneLargeE', weight: 0.1, scale: [1, 2.5], tint: '#e0a070' },
+    { model: 'palmShort', weight: 0.06, scale: [3, 5] },
+    { model: 'cliffLarge', weight: 0.22, scale: [12, 20], tint: '#c9774a', far: true },
   ],
   obstacles: {
     jump: { shape: 'kStoneLow', color: '#d08a5a', fallback: 'lowrock' },
