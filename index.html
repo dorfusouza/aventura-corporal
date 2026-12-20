@@ -1,5 +1,70 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head><meta charset="UTF-8" /><title>Aventura Corporal</title></head>
-  <body><script type="module" src="/src/main.js"></script></body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aventura Corporal</title>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+
+    <div id="hud" class="hidden">
+      <div id="lives"></div>
+      <div id="meters">0 m</div>
+      <div id="command" class="hidden"><div class="ring"></div><span class="label"></span></div>
+    </div>
+
+    <div id="cam" class="hidden">
+      <video id="video" playsinline muted></video>
+      <canvas id="skeleton" width="320" height="240"></canvas>
+    </div>
+
+    <div id="flash"></div>
+    <div id="banner" class="hidden"><h2></h2><p></p></div>
+
+    <section id="screen-menu" class="screen">
+      <h1>Aventura Corporal</h1>
+      <p class="sub">Corra, pule, agache e soque para atravessar a expedição!</p>
+      <div class="buttons">
+        <button data-start="easy">Easy<small>avanço automático</small></button>
+        <button data-start="hard">Hard<small>corra no lugar</small></button>
+      </div>
+      <label class="kb"><input type="checkbox" id="kb-mode" /> Jogar pelo teclado</label>
+      <p class="records">Recorde Easy: <b id="rec-easy">0</b> m · Recorde Hard: <b id="rec-hard">0</b> m</p>
+      <p class="help">Teclado: ⬅ ➡ faixa · Espaço pula · ⬇ agacha · F soco · W corre (Hard) · P pausa</p>
+    </section>
+
+    <section id="screen-loading" class="screen hidden"><h2>Preparando a câmera…</h2></section>
+
+    <section id="screen-calib" class="screen hidden see-through">
+      <h2 id="calib-text"></h2>
+      <p>Fique de frente, com o corpo inteiro na tela, a 2–3 m da câmera.</p>
+    </section>
+
+    <section id="screen-pause" class="screen hidden see-through">
+      <h2 id="pause-title">Pausado</h2>
+      <p id="pause-sub"></p>
+    </section>
+
+    <section id="screen-over" class="screen hidden">
+      <h2>Fim da expedição</h2>
+      <p class="big"><span id="over-meters">0</span> m</p>
+      <p id="over-record"></p>
+      <div class="buttons">
+        <button id="btn-again">Jogar de novo</button>
+        <button id="btn-menu">Menu</button>
+      </div>
+    </section>
+
+    <section id="screen-error" class="screen hidden">
+      <h2>Ops!</h2>
+      <p id="error-text"></p>
+      <div class="buttons">
+        <button id="btn-retry">Tentar novamente</button>
+        <button id="btn-keyboard">Jogar pelo teclado</button>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>
