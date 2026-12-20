@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { PHRASES, phraseFor, pickVoice, createVoice } from '../src/audio/voice.js';
+import { PHRASES, phraseFor, pickVoice, createVoice, randomPraise } from '../src/audio/voice.js';
 
 beforeAll(() => {
   globalThis.SpeechSynthesisUtterance = class {
@@ -40,7 +40,35 @@ describe('pickVoice', () => {
   });
 });
 
+describe('pickVoice (neurais)', () => {
+  it('prefere pt-BR Natural e depois Google sobre pt-BR comum', () => {
+    const plain = { lang: 'pt-BR', name: 'Maria' };
+    const google = { lang: 'pt-BR', name: 'Google português do Brasil' };
+    const natural = { lang: 'pt-BR', name: 'Microsoft Francisca Online (Natural)' };
+    expect(pickVoice([plain, google, natural])).toBe(natural);
+    expect(pickVoice([plain, google])).toBe(google);
+  });
+  it('aceita pt_BR', () => {
+    const v = { lang: 'pt_BR', name: 'Maria' };
+    expect(pickVoice([{ lang: 'pt-PT', name: 'Helia' }, v])).toBe(v);
+  });
+});
+
+describe('randomPraise', () => {
+  it('escolhe um elogio pelo sorteio', () => {
+    expect(randomPraise(() => 0)).toBe('Boa!');
+    expect(randomPraise(() => 0.99)).toBe('Arrasou!');
+  });
+});
+
 describe('createVoice', () => {
+  it('fala com energia: rate 1.35, pitch 1.35, volume 1', () => {
+    const s = fakeSynth();
+    createVoice(s).say('Pula!');
+    expect(s.spoken[0].rate).toBe(1.35);
+    expect(s.spoken[0].pitch).toBe(1.35);
+    expect(s.spoken[0].volume).toBe(1);
+  });
   it('fala em pt-BR, interrompendo a fala anterior', () => {
     const br = { lang: 'pt-BR', name: 'Maria' };
     const s = fakeSynth([br]);

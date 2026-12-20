@@ -3,7 +3,7 @@ import { CALIBRATION_MS, POSE_INTERVAL_MS } from './config.js';
 import { createHud } from './ui/hud.js';
 import { createSfx } from './audio/sfx.js';
 import { createMusic } from './audio/music.js';
-import { createVoice, phraseFor } from './audio/voice.js';
+import { createVoice, phraseFor, randomPraise, PHRASES } from './audio/voice.js';
 import { createWorld } from './world/scene.js';
 import { biomeAt } from './biomes/index.js';
 import { createKeyboardInput } from './input/keyboard.js';
@@ -155,15 +155,20 @@ function readInput() {
 
 function handleEvent(ev) {
   switch (ev.type) {
-    case 'warn': sfx.play('warn'); voice.say(phraseFor(ev.obstacle)); break;
-    case 'hit': sfx.play('hit'); break;
-    case 'miss': sfx.play('miss'); hud.flash(); break;
+    case 'warn': sfx.play('warn'); voice.say(phraseFor(ev.obstacle)); music.duck(); break;
+    case 'hit':
+      sfx.play('hit');
+      if (Math.random() < 0.5) { voice.say(randomPraise()); music.duck(); }
+      break;
+    case 'miss': sfx.play('miss'); hud.flash(); voice.say(PHRASES.oops); break;
     case 'biomeChanged': {
       const b = biomeAt(ev.biomeIndex);
       world.setBiome(b);
       music.play(b.music);
       hud.banner(b.name);
       sfx.play('biome');
+      voice.say(`Bem-vindo: ${b.name}!`);
+      music.duck();
       break;
     }
     case 'lifeGained': hud.banner(biomeAt(app.game.biomeIndex).name, '+1 ❤'); break;

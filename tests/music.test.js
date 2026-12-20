@@ -5,7 +5,8 @@ import { BIOMES } from '../src/biomes/index.js';
 const theme = {
   bpm: 120, root: 60, scale: [0, 2, 4, 7, 9], progression: [0, 3],
   bassWave: 'sine', leadWave: 'triangle',
-  kick: 'x...x...x...x...', hat: '..x...x...x...x.', bass: 'x.......x.......',
+  kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', bass: 'x.x.....x.......',
+  arp: 'x.x.x.x.x.x.x.x.',
   melody: '0...2...........4...............',
 };
 
@@ -32,12 +33,31 @@ describe('barNotes', () => {
     expect(n.filter((x) => x.voice === 'hat').map((x) => x.step)).toEqual([2, 6, 10, 14]);
     expect(n.filter((x) => x.voice === 'bass')).toEqual([
       { step: 0, voice: 'bass', midi: 48, len: 2 },
+      { step: 2, voice: 'bass', midi: 60, len: 2 },
       { step: 8, voice: 'bass', midi: 48, len: 2 },
     ]);
     expect(n.filter((x) => x.voice === 'lead')).toEqual([
       { step: 0, voice: 'lead', midi: 72, len: 1 },
       { step: 4, voice: 'lead', midi: 76, len: 1 },
     ]);
+  });
+  it('emite caixa nos passos 4 e 12 no floresta', () => {
+    const flo = BIOMES.find((b) => b.id === 'floresta').music;
+    const n = barNotes(flo, 0);
+    expect(n.filter((x) => x.voice === 'snare').map((x) => x.step)).toEqual([4, 12]);
+  });
+  it('baixo no 8º ímpar toca uma oitava acima', () => {
+    const n = barNotes(theme, 0).filter((x) => x.voice === 'bass');
+    expect(n.find((x) => x.step === 2).midi - n.find((x) => x.step === 0).midi).toBe(12);
+  });
+  it('arpejo cicla acordes +[0,2,4,2] na oitava 2', () => {
+    const n = barNotes(theme, 1).filter((x) => x.voice === 'arp');
+    const chord = theme.progression[1];
+    expect(n.map((x) => x.step)).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+    n.forEach((x) => {
+      expect(x.len).toBe(1);
+      expect(x.midi).toBe(scaleNote(theme, chord + [0, 2, 4, 2][x.step % 4], 2));
+    });
   });
   it('o segundo compasso usa a segunda metade da melodia e o próximo grau da progressão', () => {
     const n = barNotes(theme, 1);
@@ -48,15 +68,16 @@ describe('barNotes', () => {
 
 describe('temas dos biomas', () => {
   it.each(BIOMES.map((b) => [b.id, b.music]))('%s tem um tema válido', (_, m) => {
-    expect(m.bpm).toBeGreaterThan(60);
+    expect(m.bpm).toBeGreaterThanOrEqual(120);
     expect(m.scale[0]).toBe(0);
     expect(m.progression.length).toBeGreaterThan(0);
-    for (const k of ['kick', 'hat', 'bass']) expect(m[k]).toMatch(/^[x.]{16}$/);
+    for (const k of ['kick', 'snare', 'hat', 'bass', 'arp']) expect(m[k]).toMatch(/^[x.]{16}$/);
     expect(m.melody).toMatch(/^[0-7.]{32}$/);
     expect(['sine', 'square', 'triangle', 'sawtooth']).toContain(m.bassWave);
     expect(['sine', 'square', 'triangle', 'sawtooth']).toContain(m.leadWave);
   });
   it('cada bioma tem um tema diferente', () => {
+    expect(Object.fromEntries(BIOMES.map((b) => [b.id, b.music.bpm]))).toEqual({ floresta: 128, canion: 136, caverna: 120, templo: 126 });
     expect(new Set(BIOMES.map((b) => b.music.bpm)).size).toBe(BIOMES.length);
   });
 });
@@ -67,5 +88,9 @@ describe('createMusic sem áudio liberado', () => {
     expect(() => { m.play(theme); m.setTempo(1.2); m.stop(); }).not.toThrow();
     expect(m.toggleMute()).toBe(true);
     expect(m.toggleMute()).toBe(false);
+  });
+  it('duck sem contexto não quebra', () => {
+    const m = createMusic(() => null);
+    expect(() => { m.play(theme); m.duck(); }).not.toThrow();
   });
 });

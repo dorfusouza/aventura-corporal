@@ -1,4 +1,4 @@
-const VOLUME = 0.12;
+const VOLUME = 0.22;
 const LOOKAHEAD_S = 0.12;
 const TICK_MS = 25;
 
@@ -19,8 +19,15 @@ export function barNotes(theme, bar) {
   const notes = [];
   for (let s = 0; s < 16; s++) {
     if (theme.kick[s] === 'x') notes.push({ step: s, voice: 'kick' });
+    if (theme.snare?.[s] === 'x') notes.push({ step: s, voice: 'snare' });
     if (theme.hat[s] === 'x') notes.push({ step: s, voice: 'hat' });
-    if (theme.bass[s] === 'x') notes.push({ step: s, voice: 'bass', midi: scaleNote(theme, chord, -1), len: 2 });
+    if (theme.bass[s] === 'x') {
+      const bounce = s % 4 === 2 ? 0 : -1;
+      notes.push({ step: s, voice: 'bass', midi: scaleNote(theme, chord, bounce), len: 2 });
+    }
+    if (theme.arp?.[s] === 'x') {
+      notes.push({ step: s, voice: 'arp', midi: scaleNote(theme, chord + [0, 2, 4, 2][s % 4], 2), len: 1 });
+    }
     const m = theme.melody[half + s];
     if (m !== '.') notes.push({ step: s, voice: 'lead', midi: scaleNote(theme, chord + Number(m), 1), len: 1 });
   }
@@ -54,7 +61,13 @@ export function createMusic(getContext) {
     if (!master) {
       master = ctx.createGain();
       master.gain.value = muted ? 0 : VOLUME;
-      master.connect(ctx.destination);
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.knee.value = 6;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.15;
+      master.connect(comp).connect(ctx.destination);
       noise = makeNoise(ctx);
     }
     return ctx;
@@ -72,9 +85,9 @@ export function createMusic(getContext) {
     const sd = stepDur();
     if (note.voice === 'kick') {
       const osc = ctx.createOscillator();
-      osc.frequency.setValueAtTime(150, t);
+      osc.frequency.setValueAtTime(160, t);
       osc.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-      osc.connect(envelope(ctx, t, 0.9, 0.15));
+      osc.connect(envelope(ctx, t, 1.0, 0.15));
       osc.start(t);
       osc.stop(t + 0.16);
     } else if (note.voice === 'hat') {
@@ -86,12 +99,40 @@ export function createMusic(getContext) {
       src.connect(hp).connect(envelope(ctx, t, 0.25, 0.04));
       src.start(t);
       src.stop(t + 0.05);
+    } else if (note.voice === 'snare') {
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1800;
+      bp.Q.value = 0.8;
+      src.connect(bp).connect(envelope(ctx, t, 0.5, 0.12));
+      src.start(t);
+      src.stop(t + 0.1);
+      const body = ctx.createOscillator();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(190, t);
+      body.frequency.exponentialRampToValueAtTime(140, t + 0.08);
+      body.connect(envelope(ctx, t, 0.3, 0.08));
+      body.start(t);
+      body.stop(t + 0.09);
     } else {
       const osc = ctx.createOscillator();
-      osc.type = note.voice === 'bass' ? theme.bassWave : theme.leadWave;
+      const bass = note.voice === 'bass';
+      const arp = note.voice === 'arp';
+      osc.type = bass ? theme.bassWave : arp ? 'square' : theme.leadWave;
       osc.frequency.setValueAtTime(midiToFreq(note.midi), t);
       const dur = note.len * sd * 0.95;
-      osc.connect(envelope(ctx, t, note.voice === 'bass' ? 0.45 : 0.18, dur));
+      const out = envelope(ctx, t, bass ? 0.45 : arp ? 0.07 : 0.22, dur);
+      if (bass || arp) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = bass ? 900 : 3000;
+        if (bass) lp.Q.value = 4;
+        osc.connect(lp).connect(out);
+      } else {
+        osc.connect(out);
+      }
       osc.start(t);
       osc.stop(t + dur + 0.02);
     }
@@ -100,6 +141,7 @@ export function createMusic(getContext) {
   function schedule() {
     const ctx = getContext();
     if (!ctx || !theme) return;
+    nextTime = Math.max(nextTime, ctx.currentTime);
     while (nextTime < ctx.currentTime + LOOKAHEAD_S) {
       if (step === 0) current = barNotes(theme, bar);
       for (const n of current) if (n.step === step) playNote(ctx, n, nextTime);
@@ -131,6 +173,17 @@ export function createMusic(getContext) {
       muted = !muted;
       if (master) master.gain.value = muted ? 0 : VOLUME;
       return muted;
+    },
+    duck() {
+      const ctx = getContext();
+      if (!ctx || !master || muted) return;
+      const g = master.gain;
+      const t = ctx.currentTime;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(VOLUME * 0.45, t + 0.05);
+      g.setValueAtTime(VOLUME * 0.45, t + 0.7);
+      g.linearRampToValueAtTime(VOLUME, t + 1.0);
     },
   };
 }

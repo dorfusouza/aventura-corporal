@@ -18,9 +18,9 @@ export default {
     punch: { shape: 'crystal', color: '#ffc53d' },
   },
   music: {
-    bpm: 104, root: 52, scale: [0, 1, 4, 5, 7, 8, 10], progression: [0, 1, 0, 6],
-    bassWave: 'triangle', leadWave: 'sawtooth',
-    kick: 'x...x.x.x...x...', hat: '..x...x...x...xx', bass: 'x...x...x...x.x.',
+    bpm: 126, root: 52, scale: [0, 1, 4, 5, 7, 8, 10], progression: [0, 1, 0, 6],
+    bassWave: 'sawtooth', leadWave: 'square',
+    kick: 'x...x...x..xx...', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', arp: 'x..x..x.x..x..x.',
     melody: '4.5.4.2.1...0...2.4.5.6.5.4.2...',
   },
 };
