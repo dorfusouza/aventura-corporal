@@ -1,0 +1,20 @@
+export default {
+  id: 'caverna',
+  name: 'Caverna de Cristais',
+  sky: '#1a1030',
+  fog: { color: '#2a1a45', near: 12, far: 95 },
+  ground: '#3a2f4a',
+  path: '#544468',
+  line: '#7ef0ff',
+  light: { sun: '#b8a6ff', ambient: '#4a3a70' },
+  props: [
+    { kind: 'crystal', color: '#5ee0ff', weight: 0.6 },
+    { kind: 'rock', color: '#4b3f5e', weight: 0.4 },
+  ],
+  obstacles: {
+    jump: { shape: 'lowrock', color: '#5a4a72' },
+    duck: { shape: 'beam', color: '#463a5c' },
+    lane: { shape: 'pillar', color: '#6b5a88' },
+    punch: { shape: 'crystal', color: '#ff6ad5' },
+  },
+};
