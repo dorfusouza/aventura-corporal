@@ -1,4 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
+import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createAssetLibrary } from '../src/world/assets.js';
+import { MODELS } from '../src/world/manifest.js';
 import { BIOMES, biomeAt } from '../src/biomes/index.js';
 import { OBSTACLE_SHAPES, PROP_KINDS, buildObstacle, buildProp, buildMarker } from '../src/world/obstacles.js';
 import { COMMAND_COLORS } from '../src/config.js';
@@ -52,3 +57,61 @@ describe('aro de comando', () => {
   });
 });
 
+
+function fakeLib() {
+  const models = new Map();
+  for (const name of Object.keys(MODELS)) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.8), new THREE.MeshStandardMaterial()));
+    g.children[0].position.y = 0.5;
+    models.set(name, g);
+  }
+  return createAssetLibrary(models);
+}
+
+async function realLib() {
+  const loader = new GLTFLoader();
+  const models = new Map();
+  for (const [name, file] of Object.entries(MODELS)) {
+    const buf = readFileSync(new URL(`../public/models/kenney/${file}`, import.meta.url));
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const gltf = await new Promise((res, rej) => loader.parse(ab, '', res, rej));
+    models.set(name, gltf.scene);
+  }
+  return createAssetLibrary(models);
+}
+
+const bodyBox = (g) => new THREE.Box3().setFromObject(g.getObjectByName('body'));
+
+function heightSuite(lib) {
+  it.each(BIOMES.map((b) => [b.id, b]))('%s respeita as alturas', (_, b) => {
+    const jump = bodyBox(buildObstacle({ id: 1, type: 'jump', at: 0, blocked: [] }, b, lib));
+    expect(jump.max.y).toBeLessThan(0.8);
+    const duck = buildObstacle({ id: 2, type: 'duck', at: 0, blocked: [] }, b, lib);
+    // o que cruza a pista (|x| < TRACK/2) começa em ≥ 1,3 m
+    const track = (2.2 * 3) / 2;
+    duck.updateMatrixWorld(true);
+    duck.getObjectByName('body').traverse((n) => {
+      if (!n.isMesh) return;
+      const bb = new THREE.Box3().setFromObject(n);
+      if (bb.min.x < track - 0.01 && bb.max.x > -track + 0.01) expect(bb.min.y).toBeGreaterThanOrEqual(1.3 - 1e-6);
+    });
+    const lane = buildObstacle({ id: 3, type: 'lane', at: 0, blocked: [1] }, b, lib).getObjectByName('body');
+    expect(new THREE.Box3().setFromObject(lane).min.x).toBeGreaterThan(0);
+  });
+}
+
+describe.each([['com modelos', fakeLib()], ['sem modelos (fallback)', createAssetLibrary(new Map())]])('obstáculos %s', (_, lib) => {
+  heightSuite(lib);
+});
+
+describe('obstáculos com modelos Kenney reais', () => {
+  let lib;
+  beforeAll(async () => {
+    lib = await realLib();
+  });
+  heightSuite({
+    has: (n) => lib.has(n),
+    make: (n, o) => lib.make(n, o),
+  });
+});

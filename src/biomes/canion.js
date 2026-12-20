@@ -12,10 +12,10 @@ export default {
     { kind: 'cactus', color: '#5f8f3e', weight: 0.4 },
   ],
   obstacles: {
-    jump: { shape: 'lowrock', color: '#9c4f2e' },
-    duck: { shape: 'arch', color: '#a85a35' },
-    lane: { shape: 'boulder', color: '#8c4a2b' },
-    punch: { shape: 'crate', color: '#d9a45b' },
+    jump: { shape: 'kStoneLow', color: '#d08a5a', fallback: 'lowrock' },
+    duck: { shape: 'kStoneArch', color: '#c9774a', fallback: 'arch' },
+    lane: { shape: 'kStonePillar', color: '#b8643c', fallback: 'pillar' },
+    punch: { shape: 'vase', color: '#c0643a', fallback: 'crate' },
   },
   music: {
     bpm: 136, root: 57, scale: [0, 3, 5, 7, 10], progression: [0, 0, 3, 2],

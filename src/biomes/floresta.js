@@ -12,10 +12,10 @@ export default {
     { kind: 'rock', color: '#7d7d74', weight: 0.3 },
   ],
   obstacles: {
-    jump: { shape: 'log', color: '#7a4a24' },
-    duck: { shape: 'beam', color: '#5b3a1c' },
-    lane: { shape: 'boulder', color: '#8a8a80' },
-    punch: { shape: 'crate', color: '#c58a3e' },
+    jump: { shape: 'kLog', color: '#7a4a24', fallback: 'log' },
+    duck: { shape: 'kLogBeam', color: '#5b3a1c', fallback: 'beam' },
+    lane: { shape: 'kBoulder', color: '#8a8a80', fallback: 'boulder' },
+    punch: { shape: 'kLogStack', color: '#c58a3e', fallback: 'crate' },
   },
   music: {
     bpm: 128, root: 60, scale: [0, 2, 4, 7, 9], progression: [0, 3, 4, 2],

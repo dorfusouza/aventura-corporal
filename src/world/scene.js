@@ -3,6 +3,7 @@ import { GAME } from '../config.js';
 import { biomeAt } from '../biomes/index.js';
 import { mulberry32 } from '../game/spawner.js';
 import { buildObstacle, buildProp, disposeObject } from './obstacles.js';
+import { createBurst } from './burst.js';
 
 const W = GAME.laneWidth;
 const TRACK = W * 3;
@@ -56,6 +57,8 @@ export function createWorld(canvas) {
   const obstacleGroup = new THREE.Group();
   scene.add(props, obstacleGroup);
   const meshes = new Map(); // id do obstáculo → Group
+  const bursts = new Map(); // id → burst
+  let assets = null;
 
   const cam = { x: 0, duck: 0, jumpT: Infinity };
 
@@ -94,6 +97,7 @@ export function createWorld(canvas) {
       disposeObject(m);
     }
     meshes.clear();
+    bursts.clear();
   }
 
   function placeScenery(distance) {
@@ -115,26 +119,41 @@ export function createWorld(canvas) {
       camera.position.set(0, EYE, 0);
     },
     setBiome,
+    setAssets(lib) {
+      assets = lib;
+    },
     sync(game, input, dt) {
       const live = new Set();
       for (const o of game.obstacles) {
         live.add(o.id);
         let m = meshes.get(o.id);
         if (!m) {
-          m = buildObstacle(o, biomeAt(Math.floor(o.at / GAME.biomeLength)));
+          m = buildObstacle(o, biomeAt(Math.floor(o.at / GAME.biomeLength)), assets);
           meshes.set(o.id, m);
           obstacleGroup.add(m);
         }
         m.position.z = -(o.at - game.distance);
         const marker = m.getObjectByName('marker');
         if (marker?.children[0]) marker.children[0].material.opacity = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * Math.PI * 4);
-        m.visible = !((o.type === 'punch' && o.result === 'hit') || o.result === 'miss' || o.result === 'shielded'); // quebrado ou já passou
+        if (o.type === 'punch' && o.result === 'hit') {
+          if (!bursts.has(o.id)) bursts.set(o.id, createBurst(m));
+        } else {
+          m.visible = !(o.result === 'miss' || o.result === 'shielded');
+        }
       }
       for (const [id, m] of meshes) {
         if (!live.has(id)) {
           obstacleGroup.remove(m);
           disposeObject(m);
           meshes.delete(id);
+          bursts.delete(id);
+        }
+      }
+      for (const [id, b] of bursts) {
+        if (!b.update(dt)) {
+          bursts.delete(id);
+          const m = meshes.get(id);
+          if (m) m.visible = false;
         }
       }
 

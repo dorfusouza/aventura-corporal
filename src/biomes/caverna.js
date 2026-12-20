@@ -12,9 +12,9 @@ export default {
     { kind: 'rock', color: '#4b3f5e', weight: 0.4 },
   ],
   obstacles: {
-    jump: { shape: 'lowrock', color: '#5a4a72' },
-    duck: { shape: 'beam', color: '#463a5c' },
-    lane: { shape: 'pillar', color: '#6b5a88' },
+    jump: { shape: 'lowcrystal', color: '#7ef0ff' },
+    duck: { shape: 'kStalactites', color: '#7a68a8', fallback: 'beam' },
+    lane: { shape: 'kStonePillar', color: '#8a78c0', fallback: 'pillar' },
     punch: { shape: 'crystal', color: '#ff6ad5' },
   },
   music: {

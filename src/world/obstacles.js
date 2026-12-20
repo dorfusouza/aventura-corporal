@@ -121,14 +121,98 @@ export function buildMarker(obstacle) {
   return g;
 }
 
-export function buildObstacle(obstacle, biome) {
+const at = (obj, x, y = 0, z = 0) => (obj && obj.position.set(x, y, z), obj);
+const perLane = (lanes, fn) => {
+  const parts = lanes.map(fn);
+  return parts.every(Boolean) ? parts : null;
+};
+
+function vase(c) {
+  const pts = [[0, 0], [0.45, 0.05], [0.6, 0.45], [0.5, 0.9], [0.28, 1.1], [0.35, 1.25], [0.3, 1.3]].map(
+    ([x, y]) => new THREE.Vector2(x, y),
+  );
+  const m = mesh(new THREE.LatheGeometry(pts, 10), c);
+  m.scale.setScalar(1.15);
+  return m;
+}
+
+Object.assign(OBSTACLE_SHAPES, {
+  lowcrystal: (c) =>
+    LANES.map((l) => {
+      const m = mesh(new THREE.OctahedronGeometry(0.7), c, true);
+      m.scale.set(1.6, 0.45, 0.7);
+      m.rotation.z = 0.1;
+      return place(m, l * W, 0.32);
+    }),
+  // Pular (altura < 0,8 m)
+  kLog: (c, o, a) =>
+    a?.has('logLarge') ? [at(a.make('logLarge', { alignX: true, width: TRACK, height: 0.65 }), 0, 0)] : null,
+  kStoneLow: (c, o, a) =>
+    a?.has('stoneLargeC')
+      ? perLane(LANES, (l) => at(a.make('stoneLargeC', { width: 1.9, height: 0.7, tint: c }), l * W))
+      : null,
+  kBlock: (c, o, a) =>
+    a?.has('statueBlock') ? perLane(LANES, (l) => at(a.make('statueBlock', { width: 1.9, height: 0.75 }), l * W)) : null,
+  // Agachar (base ≥ 1,3 m). Postes ficam FORA da pista (|x| > TRACK/2 em toda a largura do modelo).
+  kLogBeam: (c, o, a) =>
+    a?.has('log') && a.has('stumpTall')
+      ? [
+          at(a.make('log', { alignX: true, width: TRACK + 2.4, height: 0.5 }), 0, 1.45),
+          at(a.make('stumpTall', { height: 1.5 }), -(TRACK / 2 + 0.8)),
+          at(a.make('stumpTall', { height: 1.5 }), TRACK / 2 + 0.8),
+        ]
+      : null,
+  kStoneArch: (c, o, a) =>
+    a?.has('stoneTallA')
+      ? [
+          place(mesh(new THREE.BoxGeometry(TRACK + 3, 0.7, 1.0), c), 0, 1.75),
+          at(a.make('stoneTallA', { width: 1.2, height: 2.2, tint: c }), -(TRACK / 2 + 0.9)),
+          at(a.make('stoneTallA', { width: 1.2, height: 2.2, tint: c }), TRACK / 2 + 0.9),
+        ]
+      : null,
+  kStalactites: (c, o, a) =>
+    a?.has('stoneTallC')
+      ? [-1, -0.5, 0, 0.5, 1].map((l) => {
+          const s = a.make('stoneTallC', { height: 1.6, tint: c });
+          s.rotation.z = Math.PI; // ponta para baixo; a base fica em y=0 → sobe para 1,4 + 1,6
+          return at(s, l * W, 3.0);
+        })
+      : null,
+  kColumnBeam: (c, o, a) =>
+    a?.has('column')
+      ? [
+          place(mesh(new THREE.BoxGeometry(TRACK + 2, 0.6, 0.9), c), 0, 1.75),
+          at(a.make('column', { height: 2.1 }), -(TRACK / 2 + 0.7)),
+          at(a.make('column', { height: 2.1 }), TRACK / 2 + 0.7),
+        ]
+      : null,
+  // Faixa: largura ≤ 1,8 m para não invadir a faixa vizinha (W = 2,2 m)
+  kBoulder: (c, o, a) =>
+    a?.has('rockLargeB') ? perLane(o.blocked, (l) => at(a.make('rockLargeB', { width: 1.8, height: 1.6 }), l * W)) : null,
+  kStonePillar: (c, o, a) =>
+    a?.has('stoneTallB')
+      ? perLane(o.blocked, (l) => at(a.make('stoneTallB', { width: 1.6, height: 3.2, tint: c }), l * W))
+      : null,
+  kColumn: (c, o, a) =>
+    a?.has('column') ? perLane(o.blocked, (l) => at(a.make('column', { height: 3.4 }), l * W)) : null,
+  // Soco (3 faixas)
+  kLogStack: (c, o, a) =>
+    a?.has('logStack') ? perLane(LANES, (l) => at(a.make('logStack', { width: 1.8, height: 1.5 }), l * W, 0.2)) : null,
+  vase: (c) => LANES.map((l) => place(vase(c), l * W, 0.35)),
+});
+
+export function buildObstacle(obstacle, biome, assets = null) {
   const spec = biome.obstacles[obstacle.type];
-  const builder = OBSTACLE_SHAPES[spec.shape];
-  if (!builder) throw new Error(`Forma de obstáculo desconhecida: ${spec.shape}`);
+  let parts = OBSTACLE_SHAPES[spec.shape]?.(spec.color, obstacle, assets) ?? null;
+  if (!parts) {
+    const fb = OBSTACLE_SHAPES[spec.fallback ?? spec.shape];
+    if (!fb) throw new Error(`Forma de obstáculo desconhecida: ${spec.shape}`);
+    parts = fb(spec.color, obstacle, assets);
+  }
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.name = 'body';
-  body.add(...builder(spec.color, obstacle));
+  body.add(...parts);
   group.add(body, buildMarker(obstacle));
   group.userData.id = obstacle.id;
   return group;
