@@ -5,6 +5,7 @@ describe('impacto do soco', () => {
   it('cria anel, faíscas e clarão no ponto e some depois', () => {
     expect(IMPACT).toEqual({ ringS: 0.35, sparkS: 0.5, flashS: 0.15 });
     const fx = createImpact();
+    expect(fx.object.getObjectByName('impact-flash').intensity).toBe(0);
     fx.spawn(1, 1, -6);
     expect(fx.active()).toBe(1);
     const ring = fx.object.getObjectByName('impact-ring');
@@ -18,7 +19,8 @@ describe('impacto do soco', () => {
     expect(sparks.material.opacity).toBeLessThan(1);
     fx.update(0.4);
     expect(fx.active()).toBe(0);
-    expect(fx.object.children.length).toBe(0);
+    expect(fx.object.children.length).toBe(1);
+    expect(fx.object.children[0].name).toBe('impact-flash');
   });
   it('vários impactos convivem', () => {
     const fx = createImpact();

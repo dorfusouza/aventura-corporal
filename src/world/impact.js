@@ -3,11 +3,16 @@ import * as THREE from 'three';
 export const IMPACT = { ringS: 0.35, sparkS: 0.5, flashS: 0.15 };
 const SPARKS = 24;
 const LIFE = Math.max(IMPACT.ringS, IMPACT.sparkS);
+const FLASH_PEAK = 30;
 
 export function createImpact() {
   const object = new THREE.Group();
   const ringGeo = new THREE.RingGeometry(0.35, 0.5, 32);
   const live = [];
+  // Uma única luz fixa: adicionar/remover luzes muda o nº de luzes cena e força recompilar shaders.
+  const flash = new THREE.PointLight('#ffffff', 0, 10);
+  flash.name = 'impact-flash';
+  object.add(flash);
 
   function spawn(x, y, z) {
     const ring = new THREE.Mesh(
@@ -38,12 +43,10 @@ export function createImpact() {
     sparks.name = 'impact-sparks';
     sparks.frustumCulled = false;
 
-    const flash = new THREE.PointLight('#ffffff', 30, 10);
-    flash.name = 'impact-flash';
+    object.add(ring, sparks);
+    live.push({ t: 0, ring, sparks, vel });
     flash.position.set(x, y + 0.3, z + 1);
-
-    object.add(ring, sparks, flash);
-    live.push({ t: 0, ring, sparks, vel, flash });
+    flash.intensity = FLASH_PEAK;
   }
 
   function update(dt) {
@@ -63,14 +66,20 @@ export function createImpact() {
       }
       e.sparks.geometry.attributes.position.needsUpdate = true;
       e.sparks.material.opacity = 1 - s;
-      e.flash.intensity = e.t < IMPACT.flashS ? 30 * (1 - e.t / IMPACT.flashS) : 0;
       if (e.t >= LIFE) {
-        object.remove(e.ring, e.sparks, e.flash);
+        object.remove(e.ring, e.sparks);
         e.ring.material.dispose();
         e.sparks.geometry.dispose();
         e.sparks.material.dispose();
-        e.flash.dispose?.();
         live.splice(i, 1);
+      }
+    }
+    // Clarão segue o efeito mais novo ainda dentro da janela do flash.
+    flash.intensity = 0;
+    for (let i = live.length - 1; i >= 0; i--) {
+      if (live[i].t < IMPACT.flashS) {
+        flash.intensity = FLASH_PEAK * (1 - live[i].t / IMPACT.flashS);
+        break;
       }
     }
   }
