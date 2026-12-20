@@ -126,6 +126,8 @@ export function createWorld(canvas) {
           obstacleGroup.add(m);
         }
         m.position.z = -(o.at - game.distance);
+        const marker = m.getObjectByName('marker');
+        if (marker?.children[0]) marker.children[0].material.opacity = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * Math.PI * 4);
         m.visible = !((o.type === 'punch' && o.result === 'hit') || o.result === 'miss' || o.result === 'shielded'); // quebrado ou já passou
       }
       for (const [id, m] of meshes) {

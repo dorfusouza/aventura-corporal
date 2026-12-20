@@ -1,3 +1,5 @@
+import { COMMAND_COLORS } from '../config.js';
+
 const $ = (id) => document.getElementById(id);
 
 const SCREENS = ['menu', 'loading', 'calib', 'pause', 'over', 'error'];
@@ -34,6 +36,7 @@ export function createHud() {
         return;
       }
       el.classList.remove('hidden');
+      el.style.setProperty('--cmd', COMMAND_COLORS[o.type]);
       el.querySelector('.label').textContent = commandLabel(o);
       el.style.setProperty('--p', String(Math.max(0, Math.min(1, progress))));
     },

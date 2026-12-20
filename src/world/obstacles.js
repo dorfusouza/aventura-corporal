@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GAME } from '../config.js';
+import { GAME, COMMAND_COLORS } from '../config.js';
 
 const W = GAME.laneWidth;
 const TRACK = W * 3;
@@ -98,12 +98,38 @@ export const PROP_KINDS = {
   },
 };
 
+const RING = new THREE.RingGeometry(0.75, 1.0, 32);
+RING.userData.shared = true;
+
+export function buildMarker(obstacle) {
+  const g = new THREE.Group();
+  g.name = 'marker';
+  const lanes = obstacle.type === 'lane' ? obstacle.blocked : LANES;
+  const material = new THREE.MeshBasicMaterial({
+    color: COMMAND_COLORS[obstacle.type],
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  });
+  for (const l of lanes) {
+    const r = new THREE.Mesh(RING, material);
+    r.rotation.x = -Math.PI / 2;
+    r.position.set(l * W, 0.04, 1.2);
+    r.userData.ring = true;
+    g.add(r);
+  }
+  return g;
+}
+
 export function buildObstacle(obstacle, biome) {
   const spec = biome.obstacles[obstacle.type];
   const builder = OBSTACLE_SHAPES[spec.shape];
   if (!builder) throw new Error(`Forma de obstáculo desconhecida: ${spec.shape}`);
   const group = new THREE.Group();
-  group.add(...builder(spec.color, obstacle));
+  const body = new THREE.Group();
+  body.name = 'body';
+  body.add(...builder(spec.color, obstacle));
+  group.add(body, buildMarker(obstacle));
   group.userData.id = obstacle.id;
   return group;
 }
@@ -117,7 +143,7 @@ export function buildProp(kind, color, rng) {
 export function disposeObject(obj) {
   obj.traverse((n) => {
     if (n.userData.shared) return;
-    n.geometry?.dispose();
+    if (!n.geometry?.userData?.shared) n.geometry?.dispose();
     if (n.material && !n.material.userData?.shared) n.material.dispose();
   });
 }

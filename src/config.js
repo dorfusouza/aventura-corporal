@@ -38,3 +38,5 @@ export const GAME = {
 
 export const CALIBRATION_MS = 3000;
 export const POSE_INTERVAL_MS = 33;
+
+export const COMMAND_COLORS = { jump: '#ffd34d', duck: '#4da6ff', lane: '#ff4d6d', punch: '#ff9a3c' };

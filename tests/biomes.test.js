@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BIOMES, biomeAt } from '../src/biomes/index.js';
-import { OBSTACLE_SHAPES, PROP_KINDS, buildObstacle, buildProp } from '../src/world/obstacles.js';
+import { OBSTACLE_SHAPES, PROP_KINDS, buildObstacle, buildProp, buildMarker } from '../src/world/obstacles.js';
+import { COMMAND_COLORS } from '../src/config.js';
 import { mulberry32 } from '../src/game/spawner.js';
 
 describe('biomas', () => {
@@ -29,6 +30,25 @@ describe('biomas', () => {
   });
   it('obstáculo de faixa só ocupa as faixas bloqueadas', () => {
     const g = buildObstacle({ id: 1, type: 'lane', at: 10, blocked: [-1] }, BIOMES[0]);
-    expect(g.children.length).toBe(1);
+    expect(g.getObjectByName('body').children.length).toBe(1);
   });
 });
+
+describe('aro de comando', () => {
+  it('cores fixas por comando', () => {
+    expect(COMMAND_COLORS).toEqual({ jump: '#ffd34d', duck: '#4da6ff', lane: '#ff4d6d', punch: '#ff9a3c' });
+  });
+  it('faixa: um aro por faixa bloqueada, na cor vermelha', () => {
+    const m = buildMarker({ type: 'lane', blocked: [-1, 1] });
+    expect(m.children).toHaveLength(2);
+    expect(m.children[0].material.color.getHexString()).toBe('ff4d6d');
+  });
+  it('outros comandos: aro nas 3 faixas', () => {
+    expect(buildMarker({ type: 'jump', blocked: [] }).children).toHaveLength(3);
+  });
+  it('buildObstacle inclui o marcador', () => {
+    const g = buildObstacle({ id: 3, type: 'duck', at: 10, blocked: [] }, BIOMES[0]);
+    expect(g.getObjectByName('marker')).toBeTruthy();
+  });
+});
+
