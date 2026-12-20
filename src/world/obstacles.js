@@ -116,7 +116,8 @@ export function buildProp(kind, color, rng) {
 
 export function disposeObject(obj) {
   obj.traverse((n) => {
+    if (n.userData.shared) return;
     n.geometry?.dispose();
-    n.material?.dispose();
+    if (n.material && !n.material.userData?.shared) n.material.dispose();
   });
 }

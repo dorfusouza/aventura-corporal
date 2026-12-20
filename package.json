@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "models": "node scripts/copy-models.mjs",
     "postinstall": "node scripts/copy-wasm.mjs"
   },
   "dependencies": {
