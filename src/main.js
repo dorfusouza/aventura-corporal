@@ -3,7 +3,7 @@ import { CALIBRATION_MS, POSE_INTERVAL_MS } from './config.js';
 import { createHud } from './ui/hud.js';
 import { createSfx } from './audio/sfx.js';
 import { createMusic } from './audio/music.js';
-import { createVoice, phraseFor, randomPraise, PHRASES } from './audio/voice.js';
+import { createVoice, phraseFor, randomPraise, randomPunchPraise, milestoneCrossed, PHRASES } from './audio/voice.js';
 import { createWorld } from './world/scene.js';
 import { BIOMES, biomeAt } from './biomes/index.js';
 import { createKeyboardInput } from './input/keyboard.js';
@@ -134,6 +134,8 @@ function startGame() {
   hud.show(null);
   hud.banner(biomeAt(0).name, 'A expedição começou!');
   music.play(biomeAt(0).music);
+  voice.say(PHRASES.start);
+  app.lastMeters = 0;
   app.phase = 'playing';
 }
 
@@ -182,7 +184,7 @@ function handleTutorialEvent(ev) {
       music.duck();
       break;
     case 'hit': {
-      sfx.play('hit');
+      if (ev.station.id === 'punch') { sfx.play('punch'); hud.pow(); } else sfx.play('hit');
       if (ev.station.id !== 'left' && ev.station.id !== 'right' && ev.count !== ev.total) voice.say(randomPraise());
       music.duck();
       const o = app.tut.obstacles[0];
@@ -314,8 +316,15 @@ function handleEvent(ev) {
   switch (ev.type) {
     case 'warn': sfx.play('warn'); voice.say(phraseFor(ev.obstacle)); music.duck(); break;
     case 'hit':
-      sfx.play('hit');
-      if (Math.random() < 0.5) { voice.say(randomPraise()); music.duck(); }
+      if (ev.obstacle.type === 'punch') {
+        sfx.play('punch');
+        hud.pow();
+        voice.say(randomPunchPraise());
+        music.duck();
+      } else {
+        sfx.play('hit');
+        if (Math.random() < 0.5) { voice.say(randomPraise()); music.duck(); }
+      }
       break;
     case 'miss': sfx.play('miss'); hud.flash(); world.shake(); voice.say(PHRASES.oops); break;
     case 'biomeChanged': {
@@ -324,7 +333,7 @@ function handleEvent(ev) {
       music.play(b.music);
       hud.banner(b.name);
       sfx.play('biome');
-      voice.say(`Bem-vindo: ${b.name}!`);
+      voice.say(PHRASES.biome(b.name));
       music.duck();
       break;
     }
@@ -366,6 +375,9 @@ function tickGame(dt) {
   const p = levelParams(g.difficulty, g.biomeIndex, g.cfg);
   const active = g.obstacles.find((o) => o.warned && !o.resolved);
   hud.setCommand(active ?? null, active ? (active.at - g.distance) / (p.warn * p.speed) : 0);
+  const mark = milestoneCrossed(app.lastMeters ?? 0, g.distance);
+  app.lastMeters = g.distance;
+  if (mark && !active) { voice.say(PHRASES.milestone(mark)); music.duck(); }
   hud.setLives(g.lives);
   hud.setMeters(g.distance);
   world.sync(g, input, dt);

@@ -4,6 +4,8 @@ import { biomeAt } from '../biomes/index.js';
 import { mulberry32 } from '../game/spawner.js';
 import { buildObstacle, buildProp, disposeObject } from './obstacles.js';
 import { createBurst } from './burst.js';
+import { createHands } from './hands.js';
+import { createImpact } from './impact.js';
 import { createSky } from './sky.js';
 import { createTerrain } from './terrain.js';
 import { createParticles } from './particles.js';
@@ -70,6 +72,11 @@ export function createWorld(canvas) {
     windLen[i] = 0.6 + Math.random() * 0.8;
   }
   camera.add(wind);
+  const hands = createHands();
+  camera.add(hands.object);
+  const impact = createImpact();
+  scene.add(impact.object);
+  let shakeMax = 0.3;
   let shakeT = 0;
 
   const terrain = createTerrain(TRACK);
@@ -238,6 +245,7 @@ export function createWorld(canvas) {
       cam.duck = 0;
       cam.jumpT = Infinity;
       shakeT = 0;
+      impact.update(10);
       setBiome(biome);
       placeScenery(0);
       camera.position.set(0, EYE, 0);
@@ -245,6 +253,7 @@ export function createWorld(canvas) {
     setBiome,
     shake() {
       shakeT = 0.3;
+      shakeMax = 0.3;
     },
     setAssets(lib) {
       assets = lib;
@@ -265,7 +274,12 @@ export function createWorld(canvas) {
         const marker = m.userData.marker;
         if (marker?.children[0]) marker.children[0].material.opacity = 0.85 + 0.15 * Math.sin((performance.now() / 1000) * Math.PI * 4);
         if (o.type === 'punch' && o.result === 'hit') {
-          if (!bursts.has(o.id) && !burstDone.has(o.id)) bursts.set(o.id, createBurst(m));
+          if (!bursts.has(o.id) && !burstDone.has(o.id)) {
+            bursts.set(o.id, createBurst(m));
+            impact.spawn(m.position.x, 1.0, m.position.z + 0.6);
+            shakeT = 0.15;
+            shakeMax = 0.15;
+          }
         } else {
           m.visible = !(o.result === 'miss' || o.result === 'shielded');
         }
@@ -291,15 +305,24 @@ export function createWorld(canvas) {
       placeScenery(game.distance);
 
       if (input.jump) cam.jumpT = 0;
+      if (input.punch) hands.punch();
       cam.jumpT += dt;
       const jumpY = cam.jumpT < JUMP_S ? Math.sin((Math.PI * cam.jumpT) / JUMP_S) * 0.9 : 0;
       cam.duck += ((input.ducking ? DUCK : 0) - cam.duck) * Math.min(1, dt * 12);
       cam.x += (input.lane * W - cam.x) * Math.min(1, dt * 10);
       const bob = Math.sin(game.distance * 2.2) * 0.05 * Math.min(game.speed / 6, 1);
       camera.position.set(cam.x, EYE + jumpY + cam.duck + bob, 0);
+      hands.update(dt, {
+        distance: game.distance,
+        speed: game.speed,
+        jumpY,
+        duck: cam.duck,
+        tilt: Math.max(-0.3, Math.min(0.3, (input.lane * W - cam.x) * 0.15)),
+      });
+      impact.update(dt);
       if (shakeT > 0) {
         shakeT -= dt;
-        const k = (Math.max(shakeT, 0) / 0.3) * 0.16;
+        const k = (Math.max(shakeT, 0) / shakeMax) * 0.16;
         camera.position.x += (Math.random() - 0.5) * k;
         camera.position.y += (Math.random() - 0.5) * k;
       }
