@@ -34,4 +34,22 @@ describe('particles', () => {
       }
     }
   });
+  it('setDensity ao crescer reposiciona as partículas reveladas', () => {
+    const p = createParticles();
+    p.setBiome(biome);
+    p.setDensity(0.5);
+    const a = p.object.geometry.attributes.position.array;
+    a.fill(9999, 110 * 3, 220 * 3);
+    p.setDensity(1);
+    for (let i = 110; i < 220; i++) expect(Math.abs(a[i * 3])).toBeLessThanOrEqual(15);
+  });
+  it('partículas recicladas reaparecem na borda distante', () => {
+    const p = createParticles();
+    p.setBiome({ particles: { kind: 'dust', color: '#fff', count: 200 } });
+    const a = p.object.geometry.attributes.position.array;
+    a[2] = 4.9; // prestes a passar da câmera
+    p.update(0.1, 12, 0);
+    expect(a[2]).toBeLessThanOrEqual(-55);
+    expect(a[2]).toBeGreaterThanOrEqual(-61);
+  });
 });

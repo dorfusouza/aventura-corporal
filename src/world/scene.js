@@ -7,6 +7,7 @@ import { createBurst } from './burst.js';
 import { createSky } from './sky.js';
 import { createTerrain } from './terrain.js';
 import { createParticles } from './particles.js';
+import { QUALITY } from './quality.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -26,7 +27,6 @@ const WIND_RESET_Z = -20;
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -56,7 +56,7 @@ export function createWorld(canvas) {
   const windPos = new Float32Array(WIND_COUNT * 6);
   const windGeo = new THREE.BufferGeometry();
   windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
-  const windMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
+  const windMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
   const wind = new THREE.LineSegments(windGeo, windMat);
   wind.frustumCulled = false;
   const windZ = new Float32Array(WIND_COUNT);
@@ -82,7 +82,31 @@ export function createWorld(canvas) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.4, 0.85);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  const bloomOn = true;
+
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+    bloom.resolution.set(w / 2, h / 2);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  let quality = QUALITY.high;
+  function setQuality(level) {
+    quality = QUALITY[level];
+    const ratio = Math.min(window.devicePixelRatio, quality.pixelRatio);
+    renderer.setPixelRatio(ratio);
+    composer.setPixelRatio(ratio);
+    renderer.shadowMap.enabled = quality.shadows;
+    sun.castShadow = quality.shadows;
+    scene.traverse((n) => {
+      if (n.material) n.material.needsUpdate = true;
+    });
+    particles.setDensity(quality.particles);
+    sky.setClouds(quality.clouds);
+    resize();
+  }
 
   const dashMat = new THREE.MeshBasicMaterial();
   const dashGeo = new THREE.PlaneGeometry(0.12, 2);
@@ -198,6 +222,7 @@ export function createWorld(canvas) {
       cam.x = 0;
       cam.duck = 0;
       cam.jumpT = Infinity;
+      shakeT = 0;
       setBiome(biome);
       placeScenery(0);
       camera.position.set(0, EYE, 0);
@@ -271,6 +296,7 @@ export function createWorld(canvas) {
         camera.updateProjectionMatrix();
       }
       windMat.opacity = (0.35 * Math.max(0, ratio - 0.4)) / 0.6;
+      wind.visible = windMat.opacity > 0;
       for (let i = 0; i < WIND_COUNT; i++) {
         let z = windZ[i] + game.speed * 3 * dt;
         if (z > 2) z = WIND_RESET_Z;
@@ -285,16 +311,10 @@ export function createWorld(canvas) {
       sun.target.position.set(camera.position.x, 0, -12);
     },
     render() {
-      if (bloomOn) composer.render();
+      if (quality.bloom) composer.render();
       else renderer.render(scene, camera);
     },
-    resize() {
-      const w = window.innerWidth, h = window.innerHeight;
-      renderer.setSize(w, h, false);
-      composer.setSize(w, h);
-      bloom.resolution.set(w / 2, h / 2);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    },
+    setQuality,
+    resize,
   };
 }

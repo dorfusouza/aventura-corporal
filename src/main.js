@@ -13,6 +13,7 @@ import { createGestureDetector } from './pose/gestures.js';
 import { startCamera, cameraErrorMessage } from './pose/camera.js';
 import { createTracker } from './pose/tracker.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createQualityMonitor, loadQuality, saveQuality } from './world/quality.js';
 import { loadModels, createAssetLibrary } from './world/assets.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,17 @@ const sfx = createSfx();
 const music = createMusic(() => sfx.context());
 const voice = createVoice();
 const world = createWorld($('world'));
+let qualityLevel = loadQuality();
+world.setQuality(qualityLevel);
+const qualityMonitor = createQualityMonitor();
+
+function setQualityLevel(level, announce) {
+  qualityLevel = level;
+  world.setQuality(level);
+  saveQuality(level);
+  if (announce) hud.banner(level === 'high' ? 'Qualidade alta' : 'Qualidade leve');
+}
+
 const keyboard = createKeyboardInput(window);
 const video = $('video');
 
@@ -97,6 +109,7 @@ function startGame() {
   app.poseInput = NEUTRAL_INPUT;
   app.pendingJump = app.pendingPunch = false;
   keyboard.reset();
+  qualityMonitor.reset();
   world.reset(biomeAt(0));
   hud.setLives(app.game.lives);
   hud.setMeters(0);
@@ -202,6 +215,7 @@ function tickCalibration(now) {
 }
 
 function tickGame(dt) {
+  if (qualityLevel === 'high' && qualityMonitor.sample(dt)) setQualityLevel('low', true);
   const input = readInput();
   if (app.mode === 'camera' && !input.bodyVisible) {
     pause('body');
@@ -267,6 +281,11 @@ $('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboar
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (e.code === 'KeyQ') {
+    setQualityLevel(qualityLevel === 'high' ? 'low' : 'high', true);
+    qualityMonitor.reset();
+    return;
+  }
   if (e.code === 'KeyV') {
     hud.banner(voice.toggle() ? 'Voz ligada' : 'Voz desligada');
     return;

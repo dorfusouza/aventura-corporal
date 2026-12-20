@@ -17,19 +17,35 @@ export function createParticles() {
   let density = 1;
 
   function respawn(i, anywhere) {
-    pos[i * 3] = (Math.random() - 0.5) * BOX.x;
-    pos[i * 3 + 1] = kind === 'embers' ? Math.random() * 2 : anywhere ? Math.random() * BOX.y : BOX.y;
-    pos[i * 3 + 2] = -Math.random() * BOX.z;
-    const r = () => Math.random() - 0.5;
-    if (kind === 'leaves') vel.set([r() * 0.6, -0.6 - Math.random() * 0.6, r() * 0.3], i * 3);
-    else if (kind === 'dust') vel.set([2 + Math.random() * 2, r() * 0.2, r() * 0.5], i * 3);
-    else if (kind === 'fireflies') vel.set([r() * 0.4, r() * 0.4, r() * 0.4], i * 3);
-    else vel.set([r() * 0.3, 0.8 + Math.random() * 0.8, r() * 0.3], i * 3);
+    const j = i * 3;
+    pos[j] = (Math.random() - 0.5) * BOX.x;
+    pos[j + 1] = kind === 'embers' ? Math.random() * 2 : anywhere ? Math.random() * BOX.y : BOX.y;
+    pos[j + 2] = anywhere ? -Math.random() * BOX.z : -BOX.z + Math.random() * 5;
+    if (kind === 'leaves') {
+      vel[j] = (Math.random() - 0.5) * 0.6;
+      vel[j + 1] = -0.6 - Math.random() * 0.6;
+      vel[j + 2] = (Math.random() - 0.5) * 0.3;
+    } else if (kind === 'dust') {
+      vel[j] = 2 + Math.random() * 2;
+      vel[j + 1] = (Math.random() - 0.5) * 0.2;
+      vel[j + 2] = (Math.random() - 0.5) * 0.5;
+    } else if (kind === 'fireflies') {
+      vel[j] = (Math.random() - 0.5) * 0.4;
+      vel[j + 1] = (Math.random() - 0.5) * 0.4;
+      vel[j + 2] = (Math.random() - 0.5) * 0.4;
+    } else {
+      vel[j] = (Math.random() - 0.5) * 0.3;
+      vel[j + 1] = 0.8 + Math.random() * 0.8;
+      vel[j + 2] = (Math.random() - 0.5) * 0.3;
+    }
   }
 
   function apply() {
-    count = Math.min(MAX, Math.round(wanted * density));
+    const next = Math.min(MAX, Math.round(wanted * density));
+    for (let i = count; i < next; i++) respawn(i, true);
+    count = next;
     geo.setDrawRange(0, count);
+    geo.attributes.position.needsUpdate = true;
   }
 
   return {
