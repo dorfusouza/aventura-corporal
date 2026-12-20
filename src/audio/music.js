@@ -1,6 +1,21 @@
 const VOLUME = 0.22;
 const LOOKAHEAD_S = 0.12;
 const TICK_MS = 25;
+const TRACK_GAIN = 2.0;
+const FADE_S = 0.8;
+const STOP_FADE_S = 0.15;
+export const TRACK_RATE = { min: 0.95, max: 1.08 };
+
+export function trackRate(mult) {
+  return Math.min(TRACK_RATE.max, Math.max(TRACK_RATE.min, mult));
+}
+
+function fetchBytes(url) {
+  return fetch(url).then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.arrayBuffer();
+  });
+}
 
 export function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -52,6 +67,11 @@ export function createMusic(getContext) {
   let muted = false;
   let master = null;
   let noise = null;
+  let rawTempo = 1;
+  let playing = false;
+  let track = null; // { src, gain, url }
+  const raw = new Map(); // url → bytes ainda não decodificados
+  const buffers = new Map(); // url → AudioBuffer
 
   const stepDur = () => 60 / (theme.bpm * tempo) / 4;
 
@@ -70,7 +90,52 @@ export function createMusic(getContext) {
       master.connect(comp).connect(ctx.destination);
       noise = makeNoise(ctx);
     }
+    if (raw.size) decodePending(ctx);
     return ctx;
+  }
+
+  function decodePending(ctx) {
+    for (const [url, data] of raw) {
+      raw.delete(url);
+      Promise.resolve()
+        .then(() => ctx.decodeAudioData(data))
+        .then((buf) => {
+          buffers.set(url, buf);
+          if (playing && !track && theme?.track === url) startTrack(ctx, url);
+        })
+        .catch((err) => console.warn(`Música não decodificou (${url}); usando a música gerada.`, err));
+    }
+  }
+
+  function startTrack(ctx, url) {
+    clearInterval(timer);
+    timer = null;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buffers.get(url);
+    src.loop = true;
+    src.playbackRate.value = trackRate(rawTempo);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(TRACK_GAIN, t + FADE_S);
+    src.connect(gain).connect(master);
+    src.start(t);
+    track = { src, gain, url };
+  }
+
+  function stopTrack(ctx, fade) {
+    if (!track) return;
+    const { src, gain } = track;
+    track = null;
+    const t = ctx ? ctx.currentTime : 0;
+    try {
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(gain.gain.value, t);
+      gain.gain.linearRampToValueAtTime(0, t + fade);
+      src.stop(t + fade + 0.05);
+    } catch {
+      // a fonte já tinha parado
+    }
   }
 
   function envelope(ctx, t, peak, dur) {
@@ -155,19 +220,48 @@ export function createMusic(getContext) {
     play(newTheme) {
       const ctx = ensure();
       if (!ctx) return;
+      stopTrack(ctx, FADE_S);
+      clearInterval(timer);
+      timer = null;
       theme = newTheme;
+      playing = true;
+      if (theme.track && buffers.has(theme.track)) {
+        startTrack(ctx, theme.track);
+        return;
+      }
       step = 0;
       bar = 0;
       nextTime = ctx.currentTime + 0.05;
-      clearInterval(timer);
       timer = setInterval(schedule, TICK_MS);
     },
     stop() {
+      playing = false;
       clearInterval(timer);
       timer = null;
+      stopTrack(getContext(), STOP_FADE_S);
     },
     setTempo(mult) {
       tempo = Math.min(1.3, Math.max(0.8, mult));
+      rawTempo = mult;
+      if (track) {
+        const ctx = getContext();
+        if (ctx) track.src.playbackRate.setValueAtTime(trackRate(mult), ctx.currentTime);
+      }
+    },
+    async loadTracks(urls, fetchFn = fetchBytes) {
+      await Promise.all(
+        urls.map(async (url) => {
+          try {
+            raw.set(url, await fetchFn(url));
+          } catch (err) {
+            console.warn(`Música não carregou (${url}); usando a música gerada.`, err);
+          }
+        }),
+      );
+      ensure();
+    },
+    currentTrack() {
+      return track ? track.url : null;
     },
     toggleMute() {
       muted = !muted;

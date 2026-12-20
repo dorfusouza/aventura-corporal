@@ -30,6 +30,7 @@ export default {
     punch: { shape: 'vase', color: '#b0884a', fallback: 'crate' },
   },
   music: {
+    track: 'music/templo.mp3',
     bpm: 126, root: 52, scale: [0, 1, 4, 5, 7, 8, 10], progression: [0, 1, 0, 6],
     bassWave: 'sawtooth', leadWave: 'square',
     kick: 'x...x...x..xx...', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.', bass: 'x.x.x.x.x.x.x.x.', arp: 'x..x..x.x..x..x.',

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { midiToFreq, scaleNote, barNotes, createMusic } from '../src/audio/music.js';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { midiToFreq, scaleNote, barNotes, createMusic, trackRate, TRACK_RATE } from '../src/audio/music.js';
 import { BIOMES } from '../src/biomes/index.js';
 
 const theme = {
@@ -156,5 +156,140 @@ describe('duck / mute / stall com AudioContext falso', () => {
     // somente ~1 janela de lookahead (0.12s a 120bpm = ~1 passo), nunca ~200 passos perdidos
     expect(ctx.nodes).toBeLessThan(30);
     expect(ctx.nodes).toBeGreaterThan(0);
+  });
+});
+
+describe('faixas gravadas', () => {
+  function trackCtx() {
+    const { ctx, calls } = fakeCtx();
+    const sources = [];
+    const baseSrc = ctx.createBufferSource;
+    ctx.createBufferSource = () => {
+      const n = baseSrc();
+      n.loop = false;
+      n.buffer = null;
+      n.playbackRate = { value: 1, setValueAtTime(v) { this.value = v; } };
+      n.started = false;
+      n.stopped = false;
+      n.start = () => { n.started = true; };
+      n.stop = () => { n.stopped = true; };
+      sources.push(n);
+      return n;
+    };
+    ctx.decodeAudioData = (data) => (data === 'bad' ? Promise.reject(new Error('decode')) : Promise.resolve({ from: data }));
+    return { ctx, calls, sources };
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  const withTrack = { ...theme, track: 'music/a.mp3' };
+  const loops = (sources) => sources.filter((s) => s.loop);
+  let warn;
+  beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => warn.mockRestore());
+
+  it('trackRate limita a velocidade da faixa', () => {
+    expect(TRACK_RATE).toEqual({ min: 0.95, max: 1.08 });
+    expect(trackRate(1.3)).toBe(1.08);
+    expect(trackRate(0.8)).toBe(0.95);
+    expect(trackRate(1.02)).toBe(1.02);
+  });
+
+  it('toca a faixa decodificada em loop e para no stop', async () => {
+    const { ctx, sources } = trackCtx();
+    const m = createMusic(() => ctx);
+    await m.loadTracks(['music/a.mp3'], async (u) => `bytes:${u}`);
+    await flush();
+    m.play(withTrack);
+    expect(loops(sources)).toHaveLength(1);
+    expect(loops(sources)[0].buffer).toEqual({ from: 'bytes:music/a.mp3' });
+    expect(loops(sources)[0].started).toBe(true);
+    expect(m.currentTrack()).toBe('music/a.mp3');
+    m.stop();
+    expect(loops(sources)[0].stopped).toBe(true);
+    expect(m.currentTrack()).toBeNull();
+  });
+
+  it('troca para a faixa quando a decodificação termina depois do play', async () => {
+    const { ctx, sources } = trackCtx();
+    const m = createMusic(() => ctx);
+    m.play(withTrack);
+    expect(m.currentTrack()).toBeNull(); // ainda na música gerada
+    await m.loadTracks(['music/a.mp3'], async () => 'b');
+    await flush();
+    expect(m.currentTrack()).toBe('music/a.mp3');
+    expect(loops(sources)).toHaveLength(1);
+    m.stop();
+  });
+
+  it('não troca de faixa se o tema já mudou ou a música parou', async () => {
+    const { ctx } = trackCtx();
+    const m = createMusic(() => ctx);
+    m.play(withTrack);
+    m.stop();
+    await m.loadTracks(['music/a.mp3'], async () => 'b');
+    await flush();
+    expect(m.currentTrack()).toBeNull();
+  });
+
+  it('busca que falha ou decodificação que falha mantém a música gerada', async () => {
+    const { ctx, sources } = trackCtx();
+    const m = createMusic(() => ctx);
+    await m.loadTracks(['music/a.mp3', 'music/b.mp3'], async (u) => {
+      if (u === 'music/a.mp3') throw new Error('404');
+      return 'bad';
+    });
+    await flush();
+    m.play(withTrack);
+    expect(m.currentTrack()).toBeNull();
+    m.play({ ...theme, track: 'music/b.mp3' });
+    expect(m.currentTrack()).toBeNull();
+    expect(loops(sources)).toHaveLength(0);
+    expect(warn).toHaveBeenCalledTimes(2);
+    m.stop();
+  });
+
+  it('sem AudioContext, guarda os bytes e decodifica no primeiro play', async () => {
+    const { ctx } = trackCtx();
+    let ready = null;
+    const m = createMusic(() => ready);
+    await m.loadTracks(['music/a.mp3'], async () => 'b');
+    ready = ctx;
+    m.play(withTrack); // decodifica agora; começa na música gerada
+    await flush();
+    expect(m.currentTrack()).toBe('music/a.mp3');
+    m.stop();
+  });
+
+  it('setTempo ajusta a velocidade da faixa dentro do limite', async () => {
+    const { ctx, sources } = trackCtx();
+    const m = createMusic(() => ctx);
+    await m.loadTracks(['music/a.mp3'], async () => 'b');
+    await flush();
+    m.setTempo(1.02);
+    m.play(withTrack);
+    const src = loops(sources)[0];
+    expect(src.playbackRate.value).toBe(1.02);
+    m.setTempo(1.3);
+    expect(src.playbackRate.value).toBe(1.08);
+    m.setTempo(0.85);
+    expect(src.playbackRate.value).toBe(0.95);
+    m.stop();
+  });
+
+  it('trocar de bioma desliga a faixa anterior e liga a nova', async () => {
+    const { ctx, sources } = trackCtx();
+    const m = createMusic(() => ctx);
+    await m.loadTracks(['music/a.mp3', 'music/b.mp3'], async (u) => u);
+    await flush();
+    m.play(withTrack);
+    m.play({ ...theme, track: 'music/b.mp3' });
+    const [a, b] = loops(sources);
+    expect(a.stopped).toBe(true);
+    expect(b.started).toBe(true);
+    expect(m.currentTrack()).toBe('music/b.mp3');
+    m.stop();
+  });
+
+  it('cada bioma aponta para a sua faixa', () => {
+    for (const b of BIOMES) expect(b.music.track).toBe(`music/${b.id}.mp3`);
   });
 });

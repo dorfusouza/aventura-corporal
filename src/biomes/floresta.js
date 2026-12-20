@@ -35,6 +35,7 @@ export default {
     punch: { shape: 'kLogStack', color: '#c58a3e', fallback: 'crate' },
   },
   music: {
+    track: 'music/floresta.mp3',
     bpm: 128, root: 60, scale: [0, 2, 4, 7, 9], progression: [0, 3, 4, 2],
     bassWave: 'sawtooth', leadWave: 'square',
     kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.', bass: 'x.x.x.x.x.x.x.x.', arp: 'x.x.x.x.x.x.x.x.',

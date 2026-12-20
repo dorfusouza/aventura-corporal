@@ -28,6 +28,7 @@ export default {
     punch: { shape: 'vase', color: '#c0643a', fallback: 'crate' },
   },
   music: {
+    track: 'music/canion.mp3',
     bpm: 136, root: 57, scale: [0, 3, 5, 7, 10], progression: [0, 0, 3, 2],
     bassWave: 'sawtooth', leadWave: 'sawtooth',
     kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx', bass: 'x.x.x.x.x.x.x.x.', arp: 'xxxxxxxxxxxxxxxx',
