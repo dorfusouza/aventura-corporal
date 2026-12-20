@@ -7,15 +7,20 @@ function hash(x, z) {
 function smooth(t) {
   return t * t * (3 - 2 * t);
 }
-export function noise2(x, z) {
+// periodZ (opcional, inteiro): o ruído se repete a cada periodZ unidades em z.
+export function noise2(x, z, periodZ) {
   const xi = Math.floor(x), zi = Math.floor(z);
   const xf = smooth(x - xi), zf = smooth(z - zi);
-  const a = hash(xi, zi), b = hash(xi + 1, zi), c = hash(xi, zi + 1), d = hash(xi + 1, zi + 1);
+  const z0 = periodZ ? ((zi % periodZ) + periodZ) % periodZ : zi;
+  const z1 = periodZ ? (z0 + 1) % periodZ : zi + 1;
+  const a = hash(xi, z0), b = hash(xi + 1, z0), c = hash(xi, z1), d = hash(xi + 1, z1);
   return (a + (b - a) * xf + (c - a) * zf + (a - b - c + d) * xf * zf) * 2 - 1;
 }
 
 const LEN = 400;
 const TILE = 40; // o relevo se repete a cada 40 m para rolar sem costura
+const PERIOD = 3; // TILE * Z_FREQ = PERIOD
+const Z_FREQ = PERIOD / TILE;
 
 export function makeTrailTexture(kind, color) {
   const cv = document.createElement('canvas');
@@ -33,8 +38,9 @@ export function makeTrailTexture(kind, color) {
   }
   const dots = kind === 'sand' ? 900 : 350;
   for (let i = 0; i < dots; i++) {
-    const r = kind === 'sand' ? 1 : 1 + rnd() * 3;
-    g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.15)';
+    const r = kind === 'sand' ? 1 : 0.6 + rnd() * 1.2;
+    const a = kind === 'sand' ? 0.18 : 0.11;
+    g.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`;
     g.beginPath();
     g.arc(rnd() * 256, rnd() * 256, r, 0, Math.PI * 2);
     g.fill();
@@ -42,6 +48,7 @@ export function makeTrailTexture(kind, color) {
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   tex.repeat.set(1, LEN / 6);
   return tex;
 }
@@ -73,21 +80,26 @@ export function createTerrain(trackWidth) {
   }
   object.add(ground, path, hills);
 
+  // relevo idêntico em todos os biomas: calculado uma vez
+  const shade = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    const away = Math.max(0, Math.abs(x) - trackWidth / 2 - 1.5);
+    const n = noise2(x * 0.08, z * Z_FREQ, PERIOD);
+    pos.setY(i, away > 0 ? Math.min(away * 0.08, 1) * (n * 1.2 + 0.6) * Math.min(away / 6, 3) : 0);
+    shade[i] = n * 0.06;
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+
   function shape(biome) {
     const base = new THREE.Color(biome.ground);
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const away = Math.max(0, Math.abs(x) - trackWidth / 2 - 1.5);
-      const zz = ((z % TILE) + TILE) % TILE;
-      const n = noise2(x * 0.08, zz * 0.08);
-      pos.setY(i, away > 0 ? Math.min(away * 0.08, 1) * (n * 1.2 + 0.6) * Math.min(away / 6, 3) : 0);
-      c.copy(base).offsetHSL(0, 0, n * 0.06);
+      c.copy(base).offsetHSL(0, 0, shade[i]);
       colors.set([c.r, c.g, c.b], i * 3);
     }
-    pos.needsUpdate = true;
     geo.attributes.color.needsUpdate = true;
-    geo.computeVertexNormals();
   }
 
   return {

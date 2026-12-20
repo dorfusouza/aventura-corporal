@@ -39,6 +39,8 @@ export function createWorld(canvas) {
   sun.position.set(5, 10, 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80 });
   scene.add(hemi, sun, sun.target);
   const torchLights = [new THREE.PointLight('#ffa040', 0, 12), new THREE.PointLight('#ffa040', 0, 12)];
@@ -48,7 +50,8 @@ export function createWorld(canvas) {
   const sky = createSky();
   scene.add(terrain.object, sky.object);
 
-  const composer = new EffectComposer(renderer);
+  const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.4, 0.85);
   composer.addPass(bloom);

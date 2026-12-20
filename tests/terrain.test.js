@@ -13,4 +13,12 @@ describe('noise2', () => {
   it('varia suavemente', () => {
     expect(Math.abs(noise2(5, 5) - noise2(5.01, 5))).toBeLessThan(0.05);
   });
+  it('com período, repete em z', () => {
+    for (const P of [3, 5]) {
+      for (let i = 0; i < 30; i++) {
+        const x = i * 0.71, z = i * 0.43 - 3;
+        expect(noise2(x, z, P)).toBeCloseTo(noise2(x, z + P, P), 10);
+      }
+    }
+  });
 });
