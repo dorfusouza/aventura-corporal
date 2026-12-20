@@ -67,12 +67,13 @@ export function createParticles() {
     },
     update(dt, speed, camX) {
       object.position.x = camX;
+      const tFire = kind === 'fireflies' ? performance.now() / 500 : 0;
       for (let i = 0; i < count; i++) {
         const j = i * 3;
         pos[j] += vel[j] * dt;
         pos[j + 1] += vel[j + 1] * dt;
         pos[j + 2] += (vel[j + 2] + speed) * dt; // o mundo vem em direção à câmera
-        if (kind === 'fireflies') pos[j + 1] += Math.sin(performance.now() / 500 + i) * 0.005;
+        if (kind === 'fireflies') pos[j + 1] += Math.sin(tFire + i) * 0.005;
         if (pos[j + 1] < 0 || pos[j + 1] > BOX.y + 1 || pos[j + 2] > 4 || Math.abs(pos[j]) > BOX.x / 2 + 4) respawn(i, false);
       }
       geo.attributes.position.needsUpdate = true;

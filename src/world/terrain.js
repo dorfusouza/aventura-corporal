@@ -105,7 +105,9 @@ export function createTerrain(trackWidth) {
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       c.copy(base).offsetHSL(0, 0, shade[i]);
-      colors.set([c.r, c.g, c.b], i * 3);
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
     }
     geo.attributes.color.needsUpdate = true;
   }

@@ -315,7 +315,13 @@ world.resize();
 showMenu();
 
 const gltf = new GLTFLoader();
-loadModels((url) => gltf.loadAsync(url).then((g) => g.scene))
+const MODEL_TIMEOUT_MS = 10000;
+loadModels((url) =>
+  Promise.race([
+    gltf.loadAsync(url).then((g) => g.scene),
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`Tempo esgotado ao carregar ${url}`)), MODEL_TIMEOUT_MS)),
+  ]),
+)
   .then((models) => world.setAssets(createAssetLibrary(models)))
   .catch((err) => console.warn('Falha ao preparar os modelos; seguindo com formas simples.', err))
   .finally(() => {

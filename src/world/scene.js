@@ -76,17 +76,24 @@ export function createWorld(canvas) {
   const sky = createSky();
   scene.add(terrain.object, sky.object);
 
-  const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
+  const target = new THREE.WebGLRenderTarget(1, 1, { samples: 2, type: THREE.HalfFloatType });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.6, 0.4, 0.85);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  let pixelRatio = 1;
+  let composerRatio = 1;
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
-    composer.setSize(w, h);
+    if (quality.bloom) {
+      if (composerRatio !== pixelRatio) composer.setPixelRatio((composerRatio = pixelRatio));
+      composer.setSize(w, h);
+    } else {
+      composer.setSize(1, 1); // sem bloom o composer não é usado: não gasta memória
+    }
     bloom.resolution.set(w / 2, h / 2);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -95,9 +102,8 @@ export function createWorld(canvas) {
   let quality = QUALITY.high;
   function setQuality(level) {
     quality = QUALITY[level];
-    const ratio = Math.min(window.devicePixelRatio, quality.pixelRatio);
-    renderer.setPixelRatio(ratio);
-    composer.setPixelRatio(ratio);
+    pixelRatio = Math.min(window.devicePixelRatio, quality.pixelRatio);
+    renderer.setPixelRatio(pixelRatio);
     renderer.shadowMap.enabled = quality.shadows;
     sun.castShadow = quality.shadows;
     if (!quality.shadows) {
@@ -163,6 +169,7 @@ export function createWorld(canvas) {
       if (obj.children.some((c) => c.userData.flame)) torchProps.push(obj);
       props.add(obj);
     }
+    torchLights.forEach((l) => (l.visible = torchProps.length > 0));
   }
 
   function setBiome(biome) {
@@ -255,7 +262,7 @@ export function createWorld(canvas) {
           obstacleGroup.add(m);
         }
         m.position.z = -(o.at - game.distance);
-        const marker = m.getObjectByName('marker');
+        const marker = m.userData.marker;
         if (marker?.children[0]) marker.children[0].material.opacity = 0.85 + 0.15 * Math.sin((performance.now() / 1000) * Math.PI * 4);
         if (o.type === 'punch' && o.result === 'hit') {
           if (!bursts.has(o.id) && !burstDone.has(o.id)) bursts.set(o.id, createBurst(m));
@@ -312,7 +319,7 @@ export function createWorld(canvas) {
         windPos[i * 6 + 2] = z;
         windPos[i * 6 + 5] = z - windLen[i];
       }
-      windGeo.attributes.position.needsUpdate = true;
+      if (wind.visible) windGeo.attributes.position.needsUpdate = true;
       sky.object.position.x = camera.position.x;
       sky.update(dt);
       sun.position.set(camera.position.x + 8, 18, 6);

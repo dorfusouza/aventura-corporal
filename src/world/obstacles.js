@@ -222,8 +222,8 @@ Object.assign(OBSTACLE_SHAPES, {
     a?.has('column') ? perLane(o.blocked, (l) => at(a.make('column', { height: 3.4 }), l * W)) : null,
   // Soco (3 faixas)
   kLogStack: (c, o, a) =>
-    a?.has('logStack') ? perLane(LANES, (l) => at(a.make('logStack', { width: 1.8, height: 1.5 }), l * W, 0.2)) : null,
-  vase: (c) => LANES.map((l) => place(vase(c), l * W, 0.35)),
+    a?.has('logStack') ? perLane(LANES, (l) => at(a.make('logStack', { width: 1.8, height: 1.5 }), l * W, 0)) : null,
+  vase: (c) => LANES.map((l) => place(vase(c), l * W, 0)),
 });
 
 export function buildObstacle(obstacle, biome, assets = null) {
@@ -238,7 +238,9 @@ export function buildObstacle(obstacle, biome, assets = null) {
   const body = new THREE.Group();
   body.name = 'body';
   body.add(...parts);
-  group.add(body, buildMarker(obstacle));
+  const marker = buildMarker(obstacle);
+  group.add(body, marker);
+  group.userData.marker = marker;
   group.userData.id = obstacle.id;
   return group;
 }
