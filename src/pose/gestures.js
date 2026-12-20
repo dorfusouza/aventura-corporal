@@ -12,6 +12,11 @@ export const LM = {
 
 const KEYPOINTS = [LM.L_SHOULDER, LM.R_SHOULDER, LM.L_HIP, LM.R_HIP, LM.L_ANKLE, LM.R_ANKLE];
 
+const ARMS = [
+  [LM.L_SHOULDER, LM.L_ELBOW, LM.L_WRIST],
+  [LM.R_SHOULDER, LM.R_ELBOW, LM.R_WRIST],
+];
+
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: ((a.z ?? 0) + (b.z ?? 0)) / 2 });
 const dist2d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -49,6 +54,55 @@ export function createGestureDetector(overrides = {}) {
   let lane = 0;
   let jumpArmed = true;
   let lastJump = -Infinity;
+  let lastPunch = -Infinity;
+  let punchArmed = true;
+  let prevWristZ = null;
+  const kneeUp = { L: false, R: false };
+  let lastStepSide = null;
+  const steps = [];
+
+  function detectPunch(lms, tMs, dtS) {
+    let candidate = false;
+    if (cfg.punchMode === 'up') {
+      const limit = lms[LM.NOSE].y - cfg.punchUpMargin * base.torso;
+      const up = lms[LM.L_WRIST].y < limit || lms[LM.R_WRIST].y < limit;
+      candidate = up && punchArmed;
+      punchArmed = !up;
+    } else if (prevWristZ && dtS > 0) {
+      for (const [s, e, w] of ARMS) {
+        const speed = (prevWristZ[w] - lms[w].z) / dtS / base.torso;
+        if (speed >= cfg.punchZSpeed && angleDeg(lms[s], lms[e], lms[w]) >= cfg.punchElbowDeg) {
+          candidate = true;
+        }
+      }
+    }
+    prevWristZ = { [LM.L_WRIST]: lms[LM.L_WRIST].z, [LM.R_WRIST]: lms[LM.R_WRIST].z };
+    if (candidate && tMs - lastPunch >= cfg.punchCooldownMs) {
+      lastPunch = tMs;
+      return true;
+    }
+    return false;
+  }
+
+  function trackKnees(lms, tMs) {
+    for (const [side, idx, baseY] of [['L', LM.L_KNEE, base.kneeLY], ['R', LM.R_KNEE, base.kneeRY]]) {
+      const lift = (baseY - lms[idx].y) / base.torso;
+      if (!kneeUp[side] && lift >= cfg.kneeLift) {
+        kneeUp[side] = true;
+        if (lastStepSide !== side) {
+          steps.push(tMs);
+          lastStepSide = side;
+        }
+      } else if (kneeUp[side] && lift < cfg.kneeLift / 2) {
+        kneeUp[side] = false;
+      }
+    }
+  }
+
+  function cadence(tMs) {
+    while (steps.length && tMs - steps[0] > cfg.cadenceWindowMs) steps.shift();
+    return steps.length / (cfg.cadenceWindowMs / 1000);
+  }
 
   const isVisible = (lms) =>
     !!lms && KEYPOINTS.every((i) => (lms[i]?.visibility ?? 1) >= cfg.visibilityMin);
@@ -130,6 +184,7 @@ export function createGestureDetector(overrides = {}) {
     },
     update(raw, tMs) {
       if (!base) throw new Error('Detector de gestos não calibrado');
+      const dtS = lastT === null ? 0 : (tMs - lastT) / 1000;
       lastT = tMs;
       const out = { lane, ducking: false, jump: false, punch: false, cadence: 0, bodyVisible: visible };
 
@@ -137,6 +192,8 @@ export function createGestureDetector(overrides = {}) {
         if (lostSince === null) lostSince = tMs;
         if (tMs - lostSince > cfg.lostMs) visible = false;
         out.bodyVisible = visible;
+        out.cadence = cadence(tMs);
+        prevWristZ = null;
         return out;
       }
       lostSince = null;
@@ -150,6 +207,9 @@ export function createGestureDetector(overrides = {}) {
         (m.headY - base.headY) / base.torso >= cfg.duckDrop &&
         (m.hip.y - base.hipY) / base.torso >= cfg.duckDrop;
       out.lane = detectLane(m);
+      out.punch = detectPunch(lms, tMs, dtS);
+      trackKnees(lms, tMs);
+      out.cadence = cadence(tMs);
       return out;
     },
   };

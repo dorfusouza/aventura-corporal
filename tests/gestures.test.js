@@ -90,3 +90,71 @@ describe('visibilidade', () => {
     expect(d.update(hidden(), 500).lane).toBe(1);
   });
 });
+
+describe('soco', () => {
+  const punchFrom = (p) => move(move(p, [15], { dz: -0.05 }), [13], { dz: -0.025 });
+
+  it('punho avançando rápido com braço esticado = soco', () => {
+    const d = calibrated(createGestureDetector);
+    d.update(N, 0);
+    expect(d.update(punchFrom(N), 33).punch).toBe(true);
+  });
+  it('braço dobrado não conta', () => {
+    const d = calibrated(createGestureDetector);
+    const bent = move(N, [13], { dx: 0.07, dy: -0.05 });
+    d.update(bent, 0);
+    expect(d.update(move(bent, [15], { dz: -0.05 }), 33).punch).toBe(false);
+  });
+  it('respeita o intervalo mínimo entre socos', () => {
+    const d = calibrated(createGestureDetector);
+    d.update(N, 0);
+    expect(d.update(punchFrom(N), 33).punch).toBe(true);
+    d.update(N, 66);
+    expect(d.update(punchFrom(N), 99).punch).toBe(false);
+  });
+  it('modo "up": punho acima da cabeça, uma vez por gesto', () => {
+    const d = calibrated(createGestureDetector, { punchMode: 'up' });
+    const up = move(N, [15], { dy: -0.4 });
+    d.update(N, 0);
+    expect(d.update(up, 33).punch).toBe(true);
+    expect(d.update(up, 66).punch).toBe(false);
+    d.update(N, 100);
+    expect(d.update(up, 600).punch).toBe(true);
+  });
+});
+
+describe('corrida', () => {
+  const L = move(N, [25], { dy: -0.07 });
+  const R = move(N, [26], { dy: -0.07 });
+
+  it('joelhos alternados a cada 400 ms = 2,5 passos/s', () => {
+    const d = calibrated(createGestureDetector);
+    let t = 0;
+    let last;
+    d.update(N, t);
+    for (const p of [L, N, R, N, L, N, R, N, L, N]) {
+      t += 200;
+      last = d.update(p, t);
+    }
+    expect(last.cadence).toBeCloseTo(2.5);
+  });
+  it('repetir o mesmo joelho conta um passo só', () => {
+    const d = calibrated(createGestureDetector);
+    let t = 0;
+    let last;
+    d.update(N, t);
+    for (const p of [L, N, L, N, L, N]) {
+      t += 200;
+      last = d.update(p, t);
+    }
+    expect(last.cadence).toBeCloseTo(0.5);
+  });
+  it('a cadência cai a zero quando você para', () => {
+    const d = calibrated(createGestureDetector);
+    d.update(N, 0);
+    d.update(L, 200);
+    d.update(N, 400);
+    d.update(R, 600);
+    expect(d.update(N, 5000).cadence).toBe(0);
+  });
+});
