@@ -58,6 +58,7 @@ export function createWorld(canvas) {
   scene.add(props, obstacleGroup);
   const meshes = new Map(); // id do obstáculo → Group
   const bursts = new Map(); // id → burst
+  const burstDone = new Set(); // ids que já animaram a quebra
   let assets = null;
 
   const cam = { x: 0, duck: 0, jumpT: Infinity };
@@ -98,6 +99,7 @@ export function createWorld(canvas) {
     }
     meshes.clear();
     bursts.clear();
+    burstDone.clear();
   }
 
   function placeScenery(distance) {
@@ -136,7 +138,7 @@ export function createWorld(canvas) {
         const marker = m.getObjectByName('marker');
         if (marker?.children[0]) marker.children[0].material.opacity = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * Math.PI * 4);
         if (o.type === 'punch' && o.result === 'hit') {
-          if (!bursts.has(o.id)) bursts.set(o.id, createBurst(m));
+          if (!bursts.has(o.id) && !burstDone.has(o.id)) bursts.set(o.id, createBurst(m));
         } else {
           m.visible = !(o.result === 'miss' || o.result === 'shielded');
         }
@@ -147,11 +149,13 @@ export function createWorld(canvas) {
           disposeObject(m);
           meshes.delete(id);
           bursts.delete(id);
+          burstDone.delete(id);
         }
       }
       for (const [id, b] of bursts) {
         if (!b.update(dt)) {
           bursts.delete(id);
+          burstDone.add(id);
           const m = meshes.get(id);
           if (m) m.visible = false;
         }

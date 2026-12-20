@@ -6,7 +6,7 @@ export function createBurst(group) {
   if (marker) marker.visible = false;
   const pieces = body.children.map((p, i) => ({
     p,
-    v: { x: (p.position.x || (i - 1)) * 1.5 + (Math.random() - 0.5), y: 4 + Math.random() * 2, z: 2 + Math.random() * 2 },
+    v: { x: (p.position.x !== 0 ? p.position.x : i - 1) * 1.5 + (Math.random() - 0.5), y: 4 + Math.random() * 2, z: 2 + Math.random() * 2 },
     spin: (Math.random() - 0.5) * 10,
     s0: p.scale.clone(),
   }));
