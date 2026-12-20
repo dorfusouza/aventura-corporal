@@ -48,7 +48,7 @@ const app = {
   difficulty: 'easy',
   after: 'game', // destino após a calibração: 'game' | 'tutorial'
   tutorial: null,
-  tut: { distance: 0, obstacles: [], removeAt: 0 },
+  tut: { distance: 0, obstacles: [] },
   game: null,
   detector: null,
   tracker: null,
@@ -157,7 +157,7 @@ function tutObstacle() {
 
 function startTutorialPhase() {
   app.tutorial = createTutorial();
-  app.tut = { distance: 0, obstacles: [], removeAt: 0 };
+  app.tut = { distance: 0, obstacles: [] };
   app.poseInput = NEUTRAL_INPUT;
   app.pendingJump = app.pendingPunch = false;
   keyboard.reset();
@@ -182,7 +182,7 @@ function handleTutorialEvent(ev) {
       break;
     case 'hit': {
       sfx.play('hit');
-      voice.say(randomPraise());
+      if (ev.station.id !== 'left' && ev.station.id !== 'right' && ev.count !== ev.total) voice.say(randomPraise());
       music.duck();
       const o = app.tut.obstacles[0];
       if (o && o.type === 'punch') {
@@ -194,7 +194,7 @@ function handleTutorialEvent(ev) {
       break;
     }
     case 'center':
-      voice.say(PHRASES.tutorial.center);
+      voice.say(`${randomPraise()} ${PHRASES.tutorial.center}`);
       break;
     case 'stationDone':
       voice.say(PHRASES.tutorial.stationDone);
@@ -253,7 +253,7 @@ function tickTutorial(dt) {
 }
 
 function pause(reason) {
-  app.pausedFrom = app.phase;
+  if (app.phase === 'playing' || app.phase === 'tutorial') app.pausedFrom = app.phase;
   hud.setTutorialHelp(false);
   music.stop();
   app.phase = 'paused';
@@ -449,7 +449,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Escape' && (app.phase === 'tutorial' || app.phase === 'tutorial-done' ||
-      (app.phase === 'paused' && app.pausedFrom === 'tutorial'))) {
+      (app.phase === 'paused' && app.pausedFrom === 'tutorial') ||
+      (app.phase === 'resuming' && app.pausedFrom === 'tutorial'))) {
     leaveTutorial();
     return;
   }
