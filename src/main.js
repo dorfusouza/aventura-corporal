@@ -5,7 +5,7 @@ import { createSfx } from './audio/sfx.js';
 import { createMusic } from './audio/music.js';
 import { createVoice, phraseFor, randomPraise, PHRASES } from './audio/voice.js';
 import { createWorld } from './world/scene.js';
-import { biomeAt } from './biomes/index.js';
+import { BIOMES, biomeAt } from './biomes/index.js';
 import { createKeyboardInput } from './input/keyboard.js';
 import { createGame, step, levelParams } from './game/rules.js';
 import { loadRecord, saveRecord } from './game/records.js';
@@ -486,4 +486,5 @@ loadModels((url) =>
     document.querySelectorAll('[data-start], [data-tutorial]').forEach((b) => (b.disabled = false));
     $('assets-status').textContent = '';
   });
+music.loadTracks(BIOMES.map((b) => b.music.track).filter(Boolean));
 requestAnimationFrame(frame);
