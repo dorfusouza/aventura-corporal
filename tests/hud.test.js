@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { commandLabel, createHud } from '../src/ui/hud.js';
+import { commandLabel, createHud, powWord, POW_WORDS } from '../src/ui/hud.js';
 
 describe('commandLabel', () => {
   it('mostra o comando de cada obstáculo', () => {
@@ -49,5 +49,13 @@ describe('setProgress', () => {
     expect(classes.has('hidden')).toBe(false);
     hud.setProgress(null);
     expect(classes.has('hidden')).toBe(true);
+  });
+});
+
+describe('powWord', () => {
+  it('sorteia uma onomatopeia de quadrinho', () => {
+    expect(POW_WORDS).toEqual(['POW!', 'BAM!', 'TUM!', 'CRÁ!']);
+    expect(powWord(() => 0)).toBe('POW!');
+    expect(powWord(() => 0.99)).toBe('CRÁ!');
   });
 });

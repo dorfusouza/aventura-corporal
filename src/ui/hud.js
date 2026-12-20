@@ -5,6 +5,12 @@ const $ = (id) => document.getElementById(id);
 const SCREENS = ['menu', 'loading', 'calib', 'pause', 'over', 'error', 'tutorial-done'];
 const COMMANDS = { jump: '⬆ PULE', duck: '⬇ AGACHE', punch: '👊 SOCO' };
 const LANE_HINT = { '-1': '⬅ ESQUERDA', 0: '✔ FIQUE', 1: '➡ DIREITA' };
+export const POW_WORDS = ['POW!', 'BAM!', 'TUM!', 'CRÁ!'];
+
+export function powWord(rnd = Math.random) {
+  return POW_WORDS[Math.floor(rnd() * POW_WORDS.length)];
+}
+
 const BONES = [
   [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
   [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28],
@@ -17,6 +23,7 @@ export function commandLabel(o) {
 export function createHud() {
   const ctx = $('skeleton').getContext('2d');
   let bannerTimer = null;
+  let powTimer = null;
 
   return {
     show(name) {
@@ -53,6 +60,16 @@ export function createHud() {
       f.classList.remove('on');
       void f.offsetWidth; // reinicia a animação
       f.classList.add('on');
+    },
+    pow() {
+      const el = $('pow');
+      el.textContent = powWord();
+      el.style.setProperty('--rot', `${Math.round(Math.random() * 24 - 12)}deg`);
+      el.classList.remove('on');
+      void el.offsetWidth; // reinicia a animação
+      el.classList.add('on');
+      clearTimeout(powTimer);
+      powTimer = setTimeout(() => el.classList.remove('on'), 600);
     },
     banner(title, sub = '') {
       const b = $('banner');
