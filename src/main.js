@@ -7,6 +7,8 @@ import { createVoice, phraseFor, randomPraise, randomPunchPraise, milestoneCross
 import { createWorld } from './world/scene.js';
 import { BIOMES, biomeAt } from './biomes/index.js';
 import { createKeyboardInput } from './input/keyboard.js';
+import { createTouchInput } from './input/touch.js';
+import { loadControls, saveControls } from './input/controls.js';
 import { createGame, step, levelParams } from './game/rules.js';
 import { loadRecord, saveRecord } from './game/records.js';
 import { createGestureDetector } from './pose/gestures.js';
@@ -18,12 +20,13 @@ import { loadModels, createAssetLibrary } from './world/assets.js';
 import { createTutorial, startTutorial as beginTutorial, stepTutorial, skipStation, currentStation } from './game/tutorial.js';
 
 const $ = (id) => document.getElementById(id);
+const IS_TOUCH = globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 const hud = createHud();
 const sfx = createSfx();
 const music = createMusic(() => sfx.context());
 const voice = createVoice();
 const world = createWorld($('world'));
-let qualityLevel = loadQuality();
+let qualityLevel = loadQuality(undefined, IS_TOUCH ? 'low' : 'high');
 world.setQuality(qualityLevel);
 const qualityMonitor = createQualityMonitor();
 
@@ -38,13 +41,14 @@ function setQualityLevel(level, announce, persist) {
 }
 
 const keyboard = createKeyboardInput(window);
+const touch = createTouchInput($('world'), { runPad: $('run-pad') });
 const video = $('video');
 
 const NEUTRAL_INPUT = { lane: 0, ducking: false, jump: false, punch: false, cadence: 0, bodyVisible: true };
 
 const app = {
   phase: 'menu', // menu | loading | error | calibrating | playing | tutorial | tutorial-done | paused | resuming | over
-  mode: 'camera', // camera | keyboard
+  mode: 'camera', // camera | keyboard | touch
   difficulty: 'easy',
   after: 'game', // destino após a calibração: 'game' | 'tutorial'
   tutorial: null,
@@ -65,8 +69,60 @@ const app = {
   lastMeters: 0,
 };
 
+function chosenMode() {
+  return document.querySelector('input[name="mode"]:checked')?.value ?? 'camera';
+}
+
+function updateRunPad() {
+  const on = app.mode === 'touch' && (
+    (app.phase === 'playing' && app.difficulty === 'hard') ||
+    (app.phase === 'tutorial' && currentStation(app.tutorial)?.id === 'run'));
+  hud.setRunPad(on);
+}
+
+let musicOn = true;
+let voiceOn = true;
+function syncMuteIcons() { hud.setMuteIcons({ music: musicOn, voice: voiceOn }); }
+function toggleMusic() {
+  const muted = music.toggleMute();
+  musicOn = !muted;
+  hud.banner(muted ? 'Música desligada' : 'Música ligada');
+  syncMuteIcons();
+}
+function toggleVoice() {
+  const on = voice.toggle();
+  voiceOn = on;
+  hud.banner(on ? 'Voz ligada' : 'Voz desligada');
+  syncMuteIcons();
+}
+function togglePause() {
+  if (app.phase === 'playing' || app.phase === 'tutorial') pause('manual');
+  else if (app.phase === 'paused' && app.pauseReason === 'manual') resume(performance.now());
+}
+function skipTutorialStation() {
+  if (app.phase !== 'tutorial') return;
+  for (const ev of skipStation(app.tutorial)) handleTutorialEvent(ev);
+}
+function canLeaveTutorial() {
+  return app.phase === 'tutorial' || app.phase === 'tutorial-done' ||
+    ((app.phase === 'paused' || app.phase === 'resuming') && app.pausedFrom === 'tutorial');
+}
+
+let wakeLock = null;
+async function requestWakeLock() {
+  try {
+    if (!wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener?.('release', () => { wakeLock = null; });
+    }
+  } catch {
+    wakeLock = null; // sem suporte ou negado: segue sem
+  }
+}
+
 function showMenu() {
   music.stop();
+  hud.setRunPad(false);
   app.phase = 'menu';
   hud.showCam(false);
   hud.setRecords({ easy: loadRecord('easy'), hard: loadRecord('hard') });
@@ -94,6 +150,11 @@ async function ensureCamera() {
 
 async function start(difficulty, mode, after = 'game') {
   sfx.unlock();
+  voice.unlock();
+  requestWakeLock();
+  if (IS_TOUCH && document.fullscreenEnabled && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
   app.difficulty = difficulty;
   app.mode = mode;
   app.after = after;
@@ -124,6 +185,7 @@ function startGame() {
   app.poseInput = NEUTRAL_INPUT;
   app.pendingJump = app.pendingPunch = false;
   keyboard.reset();
+  touch.reset();
   qualityMonitor.reset();
   gameStartedAt = performance.now();
   world.reset(biomeAt(0));
@@ -164,6 +226,7 @@ function startTutorialPhase() {
   app.poseInput = NEUTRAL_INPUT;
   app.pendingJump = app.pendingPunch = false;
   keyboard.reset();
+  touch.reset();
   world.reset(biomeAt(0));
   hud.setLives(0, 0);
   hud.setMeters(0);
@@ -211,6 +274,7 @@ function handleTutorialEvent(ev) {
 }
 
 function finishTutorial() {
+  hud.setRunPad(false);
   voice.say(PHRASES.tutorial.done);
   hud.setCommand(null);
   hud.setProgress(null);
@@ -224,6 +288,7 @@ function leaveTutorial() {
   hud.setProgress(null);
   hud.setTutorialHelp(false);
   keyboard.reset();
+  touch.reset();
   app.tutorial = null;
   showMenu();
 }
@@ -255,9 +320,12 @@ function tickTutorial(dt) {
   }
   hud.setMeters(app.tut.distance);
   world.sync({ obstacles: app.tut.obstacles, distance: app.tut.distance, speed: trail, biomeIndex: 0 }, input, dt);
+  updateRunPad();
 }
 
 function pause(reason) {
+  hud.setRunPad(false);
+  hud.setPauseButtons(reason === 'manual');
   if (app.phase === 'playing' || app.phase === 'tutorial') app.pausedFrom = app.phase;
   hud.setTutorialHelp(false);
   music.stop();
@@ -274,10 +342,12 @@ function pause(reason) {
 function resume(now) {
   app.phase = 'resuming';
   app.resumeAt = now + 3000;
+  hud.setPauseButtons(false);
   hud.show('pause');
 }
 
 function endGame() {
+  hud.setRunPad(false);
   music.stop();
   const meters = Math.floor(app.game.distance);
   const isNew = saveRecord(app.difficulty, meters);
@@ -308,6 +378,7 @@ function samplePose(now) {
 
 function readInput() {
   if (app.mode === 'keyboard') return keyboard.read();
+  if (app.mode === 'touch') return touch.read();
   const input = { ...app.poseInput, jump: app.pendingJump, punch: app.pendingPunch };
   app.pendingJump = app.pendingPunch = false;
   return input;
@@ -384,6 +455,7 @@ function tickGame(dt) {
   world.sync(g, input, dt);
   const effort = g.difficulty === 'hard' ? 0.85 + 0.15 * Math.min(1, g.speed / p.speed) : 1;
   music.setTempo((1 + 0.05 * g.biomeIndex) * effort);
+  updateRunPad();
 }
 
 function tickPaused(now) {
@@ -399,6 +471,7 @@ function tickResuming(now) {
   if (now >= app.resumeAt) {
     app.pendingJump = app.pendingPunch = false;
     keyboard.read();
+    touch.read();
     qualityMonitor.reset();
     hud.show(null);
     hud.setTutorialHelp(app.pausedFrom === 'tutorial');
@@ -432,14 +505,14 @@ function frame(now) {
 }
 
 document.querySelectorAll('[data-start]').forEach((btn) =>
-  btn.addEventListener('click', () => start(btn.dataset.start, $('kb-mode').checked ? 'keyboard' : 'camera')),
+  btn.addEventListener('click', () => start(btn.dataset.start, chosenMode())),
 );
 $('btn-again').addEventListener('click', () => start(app.difficulty, app.mode));
 $('btn-menu').addEventListener('click', showMenu);
 $('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera', app.after));
-$('btn-keyboard').addEventListener('click', () => start(app.difficulty, 'keyboard', app.after));
+$('btn-keyboard').addEventListener('click', () => start(app.difficulty, IS_TOUCH ? 'touch' : 'keyboard', app.after));
 document.querySelectorAll('[data-tutorial]').forEach((btn) =>
-  btn.addEventListener('click', () => start('easy', $('kb-mode').checked ? 'keyboard' : 'camera', 'tutorial')),
+  btn.addEventListener('click', () => start('easy', chosenMode(), 'tutorial')),
 );
 $('btn-tut-easy').addEventListener('click', () => { app.difficulty = 'easy'; startGame(); });
 $('btn-tut-hard').addEventListener('click', () => { app.difficulty = 'hard'; startGame(); });
@@ -452,37 +525,47 @@ window.addEventListener('keydown', (e) => {
     qualityMonitor.reset();
     return;
   }
-  if (e.code === 'KeyV') {
-    hud.banner(voice.toggle() ? 'Voz ligada' : 'Voz desligada');
-    return;
-  }
-  if (e.code === 'KeyM') {
-    hud.banner(music.toggleMute() ? 'Música desligada' : 'Música ligada');
-    return;
-  }
+  if (e.code === 'KeyV') { toggleVoice(); return; }
+  if (e.code === 'KeyM') { toggleMusic(); return; }
   if (e.code === 'Enter' && app.phase === 'tutorial') {
     e.preventDefault();
     document.activeElement?.blur?.();
-    for (const ev of skipStation(app.tutorial)) handleTutorialEvent(ev);
+    skipTutorialStation();
     return;
   }
-  if (e.code === 'Escape' && (app.phase === 'tutorial' || app.phase === 'tutorial-done' ||
-      (app.phase === 'paused' && app.pausedFrom === 'tutorial') ||
-      (app.phase === 'resuming' && app.pausedFrom === 'tutorial'))) {
-    leaveTutorial();
+  if (e.code === 'Escape') {
+    if (canLeaveTutorial()) leaveTutorial();
     return;
   }
-  if (e.code !== 'KeyP') return;
-  if (app.phase === 'playing' || app.phase === 'tutorial') pause('manual');
-  else if (app.phase === 'paused' && app.pauseReason === 'manual') resume(performance.now());
+  if (e.code === 'KeyP') togglePause();
+});
+
+const tap = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+tap('tb-pause', togglePause);
+tap('tb-music', toggleMusic);
+tap('tb-voice', toggleVoice);
+tap('tb-skip', skipTutorialStation);
+tap('tb-exit', () => { if (canLeaveTutorial()) leaveTutorial(); });
+tap('btn-resume', () => { if (app.phase === 'paused' && app.pauseReason === 'manual') resume(performance.now()); });
+tap('btn-pause-menu', () => {
+  if (app.pausedFrom === 'tutorial') leaveTutorial();
+  else showMenu();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && (app.phase === 'playing' || app.phase === 'tutorial')) pause('manual');
+  else if (!document.hidden && app.phase !== 'menu') requestWakeLock();
 });
 window.addEventListener('resize', () => world.resize());
 
+const initialMode = loadControls(IS_TOUCH ? 'touch' : 'camera');
+document.querySelectorAll('input[name="mode"]').forEach((r) => {
+  r.checked = r.value === initialMode;
+  r.addEventListener('change', () => saveControls(chosenMode()));
+});
+
 world.reset(biomeAt(0));
 world.resize();
+syncMuteIcons();
 showMenu();
 
 const gltf = new GLTFLoader();
