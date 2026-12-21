@@ -8,4 +8,12 @@ describe('cameraErrorMessage', () => {
     expect(cameraErrorMessage({ name: 'NotReadableError' })).toMatch(/outro programa/);
     expect(cameraErrorMessage(new Error('falhou'))).toMatch(/falhou/);
   });
+
+  it('usa textos neutros para qualquer aparelho', () => {
+    expect(cameraErrorMessage({ name: 'NotAllowedError' })).toMatch(/permissões do site/);
+    expect(cameraErrorMessage({ name: 'NotFoundError' })).toMatch(/jogue sem câmera/);
+    for (const name of ['NotAllowedError', 'NotFoundError']) {
+      expect(cameraErrorMessage({ name })).not.toMatch(/webcam|teclado|cadeado/i);
+    }
+  });
 });

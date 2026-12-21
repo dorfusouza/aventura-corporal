@@ -57,6 +57,7 @@ const app = {
   detector: null,
   tracker: null,
   cameraReady: false,
+  stream: null,
   landmarks: null,
   lastPoseAt: -Infinity,
   poseInput: NEUTRAL_INPUT,
@@ -92,6 +93,7 @@ function toggleMusic() {
 function toggleVoice() {
   const on = voice.toggle();
   voiceOn = on;
+  if (on) voice.unlock();
   hud.banner(on ? 'Voz ligada' : 'Voz desligada');
   syncMuteIcons();
 }
@@ -109,18 +111,41 @@ function canLeaveTutorial() {
 }
 
 let wakeLock = null;
-async function requestWakeLock() {
-  try {
-    if (!wakeLock && navigator.wakeLock) {
-      wakeLock = await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener?.('release', () => { wakeLock = null; });
-    }
-  } catch {
-    wakeLock = null; // sem suporte ou negado: segue sem
-  }
+let wakePending = null;
+let wakeWanted = false;
+function requestWakeLock() {
+  wakeWanted = true;
+  if (wakeLock || wakePending || !navigator.wakeLock) return;
+  wakePending = Promise.resolve()
+    .then(() => navigator.wakeLock.request('screen'))
+    .then((lock) => {
+      if (!wakeWanted) return lock.release?.();
+      wakeLock = lock;
+      lock.addEventListener?.('release', () => { if (wakeLock === lock) wakeLock = null; });
+    })
+    .catch(() => { wakeLock = null; }) // sem suporte ou negado: segue sem
+    .finally(() => { wakePending = null; });
+}
+function releaseWakeLock() {
+  wakeWanted = false;
+  const lock = wakeLock;
+  wakeLock = null;
+  try { Promise.resolve(lock?.release?.()).catch(() => {}); } catch { /* ignora */ }
+}
+
+let startToken = 0; // invalida pedidos de câmera/início feitos antes de o jogador sair
+function stopCamera() {
+  app.stream?.getTracks().forEach((t) => t.stop());
+  app.stream = null;
+  video.srcObject = null;
+  app.cameraReady = false;
+  app.landmarks = null;
 }
 
 function showMenu() {
+  startToken++;
+  releaseWakeLock();
+  stopCamera();
   music.stop();
   hud.setRunPad(false);
   app.phase = 'menu';
@@ -129,16 +154,29 @@ function showMenu() {
   hud.show('menu');
 }
 
-async function ensureCamera() {
+async function ensureCamera(token) {
   if (app.cameraReady) return true;
   app.phase = 'loading';
   hud.show('loading');
+  const stale = () => token !== startToken || app.phase !== 'loading';
+  let stream = null;
   try {
-    await startCamera(video);
+    stream = await startCamera(video);
+    if (stale()) {
+      stream.getTracks().forEach((t) => t.stop());
+      if (video.srcObject === stream) video.srcObject = null;
+      return false;
+    }
+    app.stream = stream;
     app.tracker ??= await createTracker();
+    if (stale()) {
+      if (app.stream === stream) stopCamera();
+      return false;
+    }
     app.cameraReady = true;
     return true;
   } catch (err) {
+    if (stale()) return false;
     console.error(err);
     app.phase = 'error';
     hud.showCam(false);
@@ -149,8 +187,12 @@ async function ensureCamera() {
 }
 
 async function start(difficulty, mode, after = 'game') {
+  const token = ++startToken;
   sfx.unlock();
   voice.unlock();
+  if (navigator.audioSession) {
+    try { navigator.audioSession.type = 'playback'; } catch { /* sem suporte */ }
+  }
   requestWakeLock();
   if (IS_TOUCH && document.fullscreenEnabled && !document.fullscreenElement) {
     document.documentElement.requestFullscreen?.().catch(() => {});
@@ -160,7 +202,8 @@ async function start(difficulty, mode, after = 'game') {
   app.after = after;
   hud.showCam(mode === 'camera');
   if (mode === 'camera') {
-    if (!(await ensureCamera())) return;
+    if (!(await ensureCamera(token))) return;
+    if (token !== startToken) return;
     startCalibration(performance.now());
   } else {
     afterCalibration();
@@ -334,7 +377,7 @@ function pause(reason) {
   if (reason === 'body') {
     hud.setPause('Volte para a frente da câmera', 'O jogo continua quando você aparecer inteiro na tela.');
   } else {
-    hud.setPause('Pausado', 'Aperte P para continuar.');
+    hud.setPause('Pausado', app.mode !== 'keyboard' ? 'Toque em ▶ Continuar.' : 'Aperte P para continuar.');
   }
   hud.show('pause');
 }
@@ -347,6 +390,7 @@ function resume(now) {
 }
 
 function endGame() {
+  releaseWakeLock();
   hud.setRunPad(false);
   music.stop();
   const meters = Math.floor(app.game.distance);
@@ -510,7 +554,10 @@ document.querySelectorAll('[data-start]').forEach((btn) =>
 $('btn-again').addEventListener('click', () => start(app.difficulty, app.mode));
 $('btn-menu').addEventListener('click', showMenu);
 $('btn-retry').addEventListener('click', () => start(app.difficulty, 'camera', app.after));
-$('btn-keyboard').addEventListener('click', () => start(app.difficulty, IS_TOUCH ? 'touch' : 'keyboard', app.after));
+const playWithoutCamera = () => start(app.difficulty, IS_TOUCH ? 'touch' : 'keyboard', app.after);
+$('btn-keyboard').addEventListener('click', playWithoutCamera);
+for (const id of ['btn-calib-back', 'btn-load-back']) $(id).addEventListener('click', showMenu);
+for (const id of ['btn-calib-nocam', 'btn-load-nocam']) $(id).addEventListener('click', playWithoutCamera);
 document.querySelectorAll('[data-tutorial]').forEach((btn) =>
   btn.addEventListener('click', () => start('easy', chosenMode(), 'tutorial')),
 );
@@ -525,8 +572,8 @@ window.addEventListener('keydown', (e) => {
     qualityMonitor.reset();
     return;
   }
-  if (e.code === 'KeyV') { toggleVoice(); return; }
-  if (e.code === 'KeyM') { toggleMusic(); return; }
+  if (e.code === 'KeyV') { sfx.unlock(); toggleVoice(); return; }
+  if (e.code === 'KeyM') { sfx.unlock(); toggleMusic(); return; }
   if (e.code === 'Enter' && app.phase === 'tutorial') {
     e.preventDefault();
     document.activeElement?.blur?.();
@@ -537,10 +584,10 @@ window.addEventListener('keydown', (e) => {
     if (canLeaveTutorial()) leaveTutorial();
     return;
   }
-  if (e.code === 'KeyP') togglePause();
+  if (e.code === 'KeyP') { sfx.unlock(); togglePause(); }
 });
 
-const tap = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+const tap = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); sfx.unlock(); fn(); });
 tap('tb-pause', togglePause);
 tap('tb-music', toggleMusic);
 tap('tb-voice', toggleVoice);
@@ -555,9 +602,29 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && (app.phase === 'playing' || app.phase === 'tutorial')) pause('manual');
   else if (!document.hidden && app.phase !== 'menu') requestWakeLock();
 });
-window.addEventListener('resize', () => world.resize());
+function onViewportChange() {
+  world.resize();
+  requestAnimationFrame(() => world.resize()); // alguns iOS informam o tamanho antigo no primeiro evento
+}
+window.addEventListener('resize', onViewportChange);
+window.addEventListener('orientationchange', onViewportChange);
+window.visualViewport?.addEventListener('resize', onViewportChange);
 
-const initialMode = loadControls(IS_TOUCH ? 'touch' : 'camera');
+const skeletonCanvas = $('skeleton');
+function syncSkeletonSize() {
+  if (video.videoWidth > 0 && video.videoHeight > 0) {
+    skeletonCanvas.width = video.videoWidth;
+    skeletonCanvas.height = video.videoHeight;
+  }
+}
+video.addEventListener('loadedmetadata', syncSkeletonSize);
+video.addEventListener('resize', syncSkeletonSize);
+
+let initialMode = loadControls(IS_TOUCH ? 'touch' : 'camera');
+if (IS_TOUCH) {
+  if (initialMode === 'keyboard') initialMode = 'touch';
+  document.querySelector('input[name="mode"][value="keyboard"]')?.closest('label')?.classList.add('hidden');
+}
 document.querySelectorAll('input[name="mode"]').forEach((r) => {
   r.checked = r.value === initialMode;
   r.addEventListener('change', () => saveControls(chosenMode()));

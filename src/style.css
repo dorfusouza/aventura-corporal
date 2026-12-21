@@ -1,7 +1,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
   font-family: system-ui, 'Segoe UI', sans-serif; color: #fff;
-  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none; -webkit-touch-callout: none; }
 #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .hidden { display: none !important; }
 
@@ -61,7 +62,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
 .screen .big { font-size: 80px; font-weight: 900; color: #b6ff5c; }
 .buttons { display: flex; gap: 16px; margin: 16px 0; }
 button { font: inherit; font-size: 26px; font-weight: 800; padding: 16px 32px; border: 0;
-  border-radius: 16px; background: #ffd34d; color: #1b1b1b; cursor: pointer; display: grid; }
+  border-radius: 16px; background: #ffd34d; color: #1b1b1b; cursor: pointer; display: grid; touch-action: manipulation; }
 button small { font-size: 14px; font-weight: 600; opacity: 0.75; }
 button:hover { filter: brightness(1.1); }
 .records { color: #ffd34d; }

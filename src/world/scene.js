@@ -94,9 +94,12 @@ export function createWorld(canvas) {
   let pixelRatio = 1;
   let fovBase = 70;
   let composerRatio = 1;
+  let speedRatio = 0;
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    fovBase = baseFov(w / h);
+    const aspect = w / h;
+    if (!w || !h || !Number.isFinite(aspect) || aspect <= 0) return;
+    fovBase = baseFov(aspect);
     renderer.setSize(w, h, false);
     if (quality.bloom) {
       if (composerRatio !== pixelRatio) composer.setPixelRatio((composerRatio = pixelRatio));
@@ -105,7 +108,8 @@ export function createWorld(canvas) {
       composer.setSize(1, 1); // sem bloom o composer não é usado: não gasta memória
     }
     bloom.resolution.set(w / 2, h / 2);
-    camera.aspect = w / h;
+    camera.aspect = aspect;
+    camera.fov = fovBase + 10 * speedRatio;
     camera.updateProjectionMatrix();
   }
 
@@ -248,6 +252,7 @@ export function createWorld(canvas) {
       cam.duck = 0;
       cam.jumpT = Infinity;
       shakeT = 0;
+      speedRatio = 0;
       hands.reset();
       impact.update(10);
       setBiome(biome);
@@ -331,6 +336,7 @@ export function createWorld(canvas) {
       }
       particles.update(dt, game.speed, cam.x);
       const ratio = Math.min(1, game.speed / 9);
+      speedRatio = ratio;
       const fov = fovBase + 10 * ratio;
       if (Math.abs(camera.fov - fov) > 0.05) {
         camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);

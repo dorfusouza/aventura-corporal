@@ -14,9 +14,9 @@ export async function startCamera(video) {
 export function cameraErrorMessage(err) {
   switch (err?.name) {
     case 'NotAllowedError':
-      return 'O acesso à câmera foi negado. Libere a câmera no ícone de cadeado da barra de endereço e tente de novo.';
+      return 'O acesso à câmera foi negado. Libere a câmera nas permissões do site (ícone ao lado do endereço) e tente de novo.';
     case 'NotFoundError':
-      return 'Nenhuma câmera foi encontrada. Conecte uma webcam ou jogue pelo teclado.';
+      return 'Nenhuma câmera foi encontrada. Conecte uma câmera ou jogue sem câmera.';
     case 'NotReadableError':
       return 'A câmera está sendo usada por outro programa. Feche-o e tente de novo.';
     default:
