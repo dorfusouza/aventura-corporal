@@ -7,6 +7,7 @@ import { createBurst } from './burst.js';
 import { createHands } from './hands.js';
 import { createImpact } from './impact.js';
 import { createSky } from './sky.js';
+import { baseFov } from './framing.js';
 import { createTerrain } from './terrain.js';
 import { createParticles } from './particles.js';
 import { QUALITY } from './quality.js';
@@ -91,9 +92,11 @@ export function createWorld(canvas) {
   composer.addPass(new OutputPass());
 
   let pixelRatio = 1;
+  let fovBase = 70;
   let composerRatio = 1;
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
+    fovBase = baseFov(w / h);
     renderer.setSize(w, h, false);
     if (quality.bloom) {
       if (composerRatio !== pixelRatio) composer.setPixelRatio((composerRatio = pixelRatio));
@@ -328,7 +331,7 @@ export function createWorld(canvas) {
       }
       particles.update(dt, game.speed, cam.x);
       const ratio = Math.min(1, game.speed / 9);
-      const fov = 70 + 10 * ratio;
+      const fov = fovBase + 10 * ratio;
       if (Math.abs(camera.fov - fov) > 0.05) {
         camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
         camera.updateProjectionMatrix();

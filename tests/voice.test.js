@@ -172,3 +172,19 @@ describe('frases motivacionais', () => {
     expect(milestoneCrossed(40, 60, 50)).toBe(50);
   });
 });
+
+describe('unlock', () => {
+  it('fala um enunciado mudo imediatamente (gesto do usuário) e respeita a voz desligada', () => {
+    const s = fakeSynth();
+    const v = createVoice(s);
+    v.unlock();
+    expect(s.spoken).toHaveLength(1);
+    expect(s.spoken[0].volume).toBe(0);
+    v.toggle();
+    v.unlock();
+    expect(s.spoken).toHaveLength(1);
+  });
+  it('sem speechSynthesis não quebra', () => {
+    expect(() => createVoice(undefined).unlock()).not.toThrow();
+  });
+});

@@ -52,3 +52,13 @@ describe('persistência', () => {
     expect(() => saveQuality('low', bad)).not.toThrow();
   });
 });
+
+describe('loadQuality com padrão', () => {
+  it('sem valor salvo usa o padrão pedido', () => {
+    const empty = { getItem: () => null };
+    expect(loadQuality(empty, 'low')).toBe('low');
+    expect(loadQuality(empty)).toBe('high');
+    expect(loadQuality({ getItem: () => 'high' }, 'low')).toBe('high');
+    expect(loadQuality({ getItem() { throw new Error('x'); } }, 'low')).toBe('low');
+  });
+});

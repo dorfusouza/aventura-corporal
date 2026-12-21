@@ -5,12 +5,12 @@ export const QUALITY = {
 
 const KEY = 'aventura-corporal:quality';
 
-export function loadQuality(storage) {
+export function loadQuality(storage, fallback = 'high') {
   try {
     const v = (storage ?? globalThis.localStorage).getItem(KEY);
-    return v === 'low' ? 'low' : 'high';
+    return v === 'low' || v === 'high' ? v : fallback;
   } catch {
-    return 'high';
+    return fallback;
   }
 }
 

@@ -92,6 +92,12 @@ export function createVoice(synth = globalThis.speechSynthesis) {
       u.volume = 1;
       setTimeout(() => synth.speak(u), 0); // cancel() síncrono + speak adiado evita fala engolida
     },
+    unlock() {
+      if (!synth || !enabled) return;
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      synth.speak(u); // síncrono, dentro do gesto: o iOS libera a fala depois disso
+    },
     toggle() {
       enabled = !enabled;
       if (!enabled) synth?.cancel();
