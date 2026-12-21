@@ -7,7 +7,13 @@ export async function startCamera(video) {
     audio: false,
   });
   video.srcObject = stream;
-  await video.play();
+  try {
+    await video.play();
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    if (video.srcObject === stream) video.srcObject = null;
+    throw err;
+  }
   return stream;
 }
 

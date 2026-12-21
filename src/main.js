@@ -176,7 +176,11 @@ async function ensureCamera(token) {
     app.cameraReady = true;
     return true;
   } catch (err) {
-    if (stale()) return false;
+    if (stale()) {
+      if (!app.stream || app.stream === stream) stopCamera();
+      return false;
+    }
+    stopCamera();
     console.error(err);
     app.phase = 'error';
     hud.showCam(false);
@@ -206,6 +210,7 @@ async function start(difficulty, mode, after = 'game') {
     if (token !== startToken) return;
     startCalibration(performance.now());
   } else {
+    stopCamera();
     afterCalibration();
   }
 }
@@ -600,7 +605,7 @@ tap('btn-pause-menu', () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && (app.phase === 'playing' || app.phase === 'tutorial')) pause('manual');
-  else if (!document.hidden && app.phase !== 'menu') requestWakeLock();
+  else if (!document.hidden && ['playing', 'tutorial', 'paused', 'resuming', 'calibrating'].includes(app.phase)) requestWakeLock();
 });
 function onViewportChange() {
   world.resize();
