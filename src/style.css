@@ -1,7 +1,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
-  font-family: system-ui, 'Segoe UI', sans-serif; color: #fff; }
-#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  font-family: system-ui, 'Segoe UI', sans-serif; color: #fff;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .hidden { display: none !important; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -75,4 +76,45 @@ button:hover { filter: brightness(1.1); }
   18% { opacity: 1; transform: rotate(var(--rot, 0deg)) scale(1.15); }
   70% { opacity: 1; transform: rotate(var(--rot, 0deg)) scale(1); }
   100% { opacity: 0; transform: rotate(var(--rot, 0deg)) scale(1.05); }
+}
+#touch-bar { position: absolute; top: calc(70px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+  display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+#touch-bar button { width: 52px; height: 52px; padding: 0; font-size: 26px; border-radius: 50%;
+  background: #000a; color: #fff; place-items: center; }
+#run-pad { position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom)); pointer-events: auto; touch-action: none;
+  font-size: 30px; padding: 18px 44px; border-radius: 40px; background: #b6ff5c; }
+#run-pad:active { transform: translateX(-50%) scale(0.94); }
+.mode-pick { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.mode-pick label { font-size: 18px; padding: 10px 16px; min-height: 48px; display: flex; align-items: center; gap: 6px;
+  border-radius: 12px; background: #ffffff1a; cursor: pointer; }
+.mode-pick label:has(input:checked) { background: #ffd34d; color: #1b1b1b; font-weight: 800; }
+.mode-pick input { accent-color: #1b1b1b; }
+.screen { padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+  max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); overflow-y: auto; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  .screen { justify-content: flex-start; gap: 8px; }
+  .screen h1 { font-size: 38px; }
+  .screen h2 { font-size: 30px; }
+  .screen p { font-size: 16px; }
+  .screen .big { font-size: 56px; }
+  .buttons { flex-wrap: wrap; justify-content: center; gap: 10px; margin: 8px 0; }
+  button { font-size: 20px; padding: 12px 22px; }
+  #lives { font-size: 28px; top: calc(10px + env(safe-area-inset-top)); left: 12px; }
+  #meters { font-size: 30px; top: calc(10px + env(safe-area-inset-top)); right: 14px; }
+  #command { top: calc(56px + env(safe-area-inset-top)); width: clamp(170px, 42vmin, 260px); height: clamp(170px, 42vmin, 260px); }
+  #command .label { font-size: clamp(26px, 7vmin, 44px); padding: 8px 14px; border-width: 3px; }
+  #cmd-progress { top: calc(64px + clamp(170px, 42vmin, 260px)); font-size: 26px; }
+  #touch-bar { top: calc(56px + env(safe-area-inset-top)); }
+  #touch-bar button { width: 48px; height: 48px; font-size: 22px; }
+  #cam { width: 120px; height: 90px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  #banner h2 { font-size: 40px; }
+  #banner p { font-size: 24px; }
+  #pow { font-size: 64px; -webkit-text-stroke: 4px #1a1a1a; text-shadow: 5px 5px 0 #e8452b; }
+  #tutorial-help { font-size: 14px; }
+  .help { font-size: 13px !important; }
+}
+@media (orientation: portrait) {
+  #cam { width: 96px; height: 128px; }
 }

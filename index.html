@@ -2,7 +2,10 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#06140f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Aventura Corporal</title>
   </head>
   <body>
@@ -13,7 +16,15 @@
       <div id="meters">0 m</div>
       <div id="command" class="hidden"><div class="ring"></div><span class="label"></span></div>
       <div id="cmd-progress" class="hidden"></div>
-      <div id="tutorial-help" class="hidden">Enter pula a estação · Esc volta ao menu</div>
+      <div id="tutorial-help" class="hidden">Enter/⏭ pula a estação · Esc/✖ volta ao menu</div>
+      <div id="touch-bar">
+        <button id="tb-pause" aria-label="Pausar">⏸</button>
+        <button id="tb-music" aria-label="Música">🎵</button>
+        <button id="tb-voice" aria-label="Voz">🔊</button>
+        <button id="tb-skip" class="hidden" aria-label="Pular estação">⏭</button>
+        <button id="tb-exit" class="hidden" aria-label="Sair do tutorial">✖</button>
+      </div>
+      <button id="run-pad" class="hidden">👟 Corra!<small>toque rápido</small></button>
     </div>
 
     <div id="cam" class="hidden">
@@ -34,9 +45,14 @@
       </div>
       <button data-tutorial class="tutorial-btn" disabled>🎓 Aprender a jogar<small>aquecimento guiado</small></button>
       <p id="assets-status" class="help">Carregando cenário…</p>
-      <label class="kb"><input type="checkbox" id="kb-mode" /> Jogar pelo teclado</label>
+      <div class="mode-pick" role="radiogroup" aria-label="Como jogar">
+        <label><input type="radio" name="mode" value="camera" /> 📷 Câmera</label>
+        <label><input type="radio" name="mode" value="touch" /> 👆 Toque</label>
+        <label><input type="radio" name="mode" value="keyboard" /> ⌨️ Teclado</label>
+      </div>
       <p class="records">Recorde Easy: <b id="rec-easy">0</b> m · Recorde Hard: <b id="rec-hard">0</b> m</p>
       <p class="help">Teclado: ⬅ ➡ faixa · Espaço pula · ⬇ agacha · F soco · W corre (Hard) · P pausa · M música · V voz · Q qualidade</p>
+      <p class="help">Toque: deslize ⬅ ➡ troca de faixa · deslize ⬆ pula · deslize ⬇ agacha · toque soca · 👟 corre (Hard)</p>
       <p class="help">Modelos 3D: Kenney.nl (CC0)</p>
       <p class="help">Músicas (CC0, OpenGameArt): MintoDog · congusbongus · vitalezzz · Eldritch Grim</p>
     </section>
@@ -51,6 +67,10 @@
     <section id="screen-pause" class="screen hidden see-through">
       <h2 id="pause-title">Pausado</h2>
       <p id="pause-sub"></p>
+      <div class="buttons">
+        <button id="btn-resume" class="hidden">▶ Continuar</button>
+        <button id="btn-pause-menu">Menu</button>
+      </div>
     </section>
 
     <section id="screen-over" class="screen hidden">
@@ -68,7 +88,7 @@
       <p id="error-text"></p>
       <div class="buttons">
         <button id="btn-retry">Tentar novamente</button>
-        <button id="btn-keyboard">Jogar pelo teclado</button>
+        <button id="btn-keyboard">Jogar sem câmera</button>
       </div>
     </section>
 

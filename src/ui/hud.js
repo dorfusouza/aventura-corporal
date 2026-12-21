@@ -54,6 +54,18 @@ export function createHud() {
     },
     setTutorialHelp(on) {
       $('tutorial-help').classList.toggle('hidden', !on);
+      $('tb-skip').classList.toggle('hidden', !on);
+      $('tb-exit').classList.toggle('hidden', !on);
+    },
+    setRunPad(on) {
+      $('run-pad').classList.toggle('hidden', !on);
+    },
+    setPauseButtons(manual) {
+      $('btn-resume').classList.toggle('hidden', !manual);
+    },
+    setMuteIcons({ music, voice }) {
+      $('tb-music').textContent = music ? '🎵' : '🔇';
+      $('tb-voice').textContent = voice ? '🔊' : '🔈';
     },
     flash() {
       const f = $('flash');

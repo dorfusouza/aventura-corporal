@@ -59,3 +59,45 @@ describe('powWord', () => {
     expect(powWord(() => 0.99)).toBe('CRÁ!');
   });
 });
+
+describe('controles na tela', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  function stubDom() {
+    const els = {};
+    const el = (id) => (els[id] ??= {
+      id, textContent: '', hidden: new Set(['hidden']),
+      classList: { toggle(c, on) { on ? els[id].hidden.add(c) : els[id].hidden.delete(c); }, add(c) { els[id].hidden.add(c); }, remove(c) { els[id].hidden.delete(c); } },
+      getContext: () => ({}),
+    });
+    vi.stubGlobal('document', { getElementById: el });
+    return els;
+  }
+  const isHidden = (e) => e.hidden.has('hidden');
+  it('botão de correr, botões da pausa e do tutorial', () => {
+    const els = stubDom();
+    const hud = createHud();
+    hud.setRunPad(true);
+    expect(isHidden(els['run-pad'])).toBe(false);
+    hud.setRunPad(false);
+    expect(isHidden(els['run-pad'])).toBe(true);
+    hud.setPauseButtons(true);
+    expect(isHidden(els['btn-resume'])).toBe(false);
+    hud.setPauseButtons(false);
+    expect(isHidden(els['btn-resume'])).toBe(true);
+    hud.setTutorialHelp(true);
+    expect(isHidden(els['tb-skip'])).toBe(false);
+    expect(isHidden(els['tb-exit'])).toBe(false);
+    hud.setTutorialHelp(false);
+    expect(isHidden(els['tb-skip'])).toBe(true);
+  });
+  it('ícones de som', () => {
+    const els = stubDom();
+    const hud = createHud();
+    hud.setMuteIcons({ music: false, voice: true });
+    expect(els['tb-music'].textContent).toBe('🔇');
+    expect(els['tb-voice'].textContent).toBe('🔊');
+    hud.setMuteIcons({ music: true, voice: false });
+    expect(els['tb-music'].textContent).toBe('🎵');
+    expect(els['tb-voice'].textContent).toBe('🔈');
+  });
+});
